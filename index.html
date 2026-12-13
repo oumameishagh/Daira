@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Daira, study circles, phones down</title>
+    <meta name="description" content="Study with friends, phones down. Daira rewards balance, not hours." />
+    <meta name="theme-color" content="#F7F3EA" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Fonts load without blocking the first paint; text shows in the fallback face, then swaps. -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+    <!-- Reem Kufi is only ever used for the word «دائرة», so only those glyphs are requested. -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600&text=%D8%AF%D8%A7%D8%A6%D8%B1%D8%A9&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" />
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600&text=%D8%AF%D8%A7%D8%A6%D8%B1%D8%A9&display=swap" />
+    </noscript>
+    <script>
+      /* Set language, direction and motion before the first paint so nothing flips after load. */
+      (function () {
+        var d = document.documentElement, lang = null, still = false;
+        try { lang = localStorage.getItem('daira.lang'); still = localStorage.getItem('daira.motion') === 'paused'; } catch (e) {}
+        if (!lang) { var n = (navigator.language || '').toLowerCase(); lang = n.indexOf('ar') === 0 ? 'ar' : n.indexOf('fr') === 0 ? 'fr' : 'en'; }
+        d.lang = lang; d.dir = lang === 'ar' ? 'rtl' : 'ltr';
+        if (still) d.setAttribute('data-motion', 'paused');
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
