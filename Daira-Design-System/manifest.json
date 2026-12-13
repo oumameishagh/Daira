@@ -1,0 +1,396 @@
+{
+  "manifestVersion": 3,
+  "name": "Daira",
+  "namespace": "Daira",
+  "files": [
+    "assets/Icons/README.md",
+    "assets/Logos/README.md",
+    "components/Avatar/README.md",
+    "components/BottomSheet/README.md",
+    "components/Button/README.md",
+    "components/Card/README.md",
+    "components/Chip/README.md",
+    "components/CodeChip/README.md",
+    "components/CodeInput/README.md",
+    "components/DotRing/README.md",
+    "components/Icon/README.md",
+    "components/LiveBadge/README.md",
+    "components/Loader/README.md",
+    "components/MemberCluster/README.md",
+    "components/MiniWheel/README.md",
+    "components/ProgressBar/README.md",
+    "components/SegmentedControl/README.md",
+    "components/Stepper/README.md",
+    "components/StreakDots/README.md",
+    "components/Switch/README.md",
+    "components/TabBar/README.md",
+    "components/TextField/README.md",
+    "components/Toast/README.md",
+    "components/bundle.css",
+    "components/bundle.js",
+    "components/index.d.ts",
+    "copy.md",
+    "fonts/ibm-plex-mono-latin-400-normal.woff2",
+    "fonts/ibm-plex-mono-latin-500-normal.woff2",
+    "fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2",
+    "fonts/ibm-plex-sans-arabic-arabic-500-normal.woff2",
+    "fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2",
+    "fonts/ibm-plex-sans-arabic-latin-400-normal.woff2",
+    "fonts/ibm-plex-sans-arabic-latin-500-normal.woff2",
+    "fonts/ibm-plex-sans-arabic-latin-600-normal.woff2",
+    "fonts/reem-kufi-arabic-600-normal.woff2",
+    "fonts/reem-kufi-latin-600-normal.woff2",
+    "tokens.css"
+  ],
+  "libraries": [
+    {
+      "name": "react",
+      "version": "18",
+      "global": "React"
+    },
+    {
+      "name": "react-dom",
+      "version": "18",
+      "global": "ReactDOM"
+    }
+  ],
+  "components": [
+    {
+      "name": "Button",
+      "group": "Actions",
+      "summary": "A 48px pill button in three variants: primary, secondary and text."
+    },
+    {
+      "name": "Stepper",
+      "group": "Inputs",
+      "summary": "“− value +” with 44px round buttons and the value in IBM Plex Mono 20px, for hours of study, sleep and phone-free time."
+    },
+    {
+      "name": "SegmentedControl",
+      "group": "Inputs",
+      "summary": "A pill row of two or three exclusive choices; the selected one is filled primary."
+    },
+    {
+      "name": "CodeInput",
+      "group": "Inputs",
+      "summary": "Four boxes for a circle code (IBM Plex Mono 28px), auto-uppercase; pasting fills all four; always laid out LTR."
+    },
+    {
+      "name": "TextField",
+      "group": "Inputs",
+      "summary": "A 48px text input on card with a label above and, when needed, a one-sentence error below."
+    },
+    {
+      "name": "Switch",
+      "group": "Inputs",
+      "summary": "A settings row whose whole 48px height toggles a switch: primary when on, muted when off."
+    },
+    {
+      "name": "Card",
+      "group": "Surfaces",
+      "summary": "The one container: card surface, radius-card (16px), 1px hairline border, space-4 padding, no shadow."
+    },
+    {
+      "name": "BottomSheet",
+      "group": "Surfaces",
+      "summary": "A card sheet rising from the bottom edge, top corners radius-card, a small handle, over an ink-20 scrim."
+    },
+    {
+      "name": "Toast",
+      "group": "Surfaces",
+      "summary": "A card-style message at the top centre with a 10px status dot, gone after duration-toast (3 s)."
+    },
+    {
+      "name": "Chip",
+      "group": "Status",
+      "summary": "A 28px pill for a short state: primary (filled, white text) or neutral (outlined)."
+    },
+    {
+      "name": "CodeChip",
+      "group": "Status",
+      "summary": "A circle code in IBM Plex Mono inside an outlined pill; with onShare it becomes a share button."
+    },
+    {
+      "name": "LiveBadge",
+      "group": "Status",
+      "summary": "A dot and a few words saying whether a circle is in session now."
+    },
+    {
+      "name": "ProgressBar",
+      "group": "Status",
+      "summary": "A thin teal bar on an ink-15 track with the value (“8/10”) in IBM Plex Mono; it fills from inline-start."
+    },
+    {
+      "name": "Avatar",
+      "group": "Status",
+      "summary": "A person's initial in a small card circle with an ink-20 edge."
+    },
+    {
+      "name": "DotRing",
+      "group": "Dots",
+      "summary": "The heart of Daira: a ring of dots that fills from 12 o'clock (clockwise in LTR, counter-clockwise in Arabic), with member clusters around it and the time in i…"
+    },
+    {
+      "name": "MemberCluster",
+      "group": "Dots",
+      "summary": "A member as 24 dots in a small ring around their initial, coloured by status."
+    },
+    {
+      "name": "MiniWheel",
+      "group": "Dots",
+      "summary": "The balance wheel: four arcs of dots (study teal, breaks amber, sleep violet, phone-free rose) with 3° gaps, each filled in proportion to progress toward that…"
+    },
+    {
+      "name": "StreakDots",
+      "group": "Dots",
+      "summary": "Seven day dots, Monday to Sunday: a filled teal dot is a 4/4 day, a half-filled dot is 2 or 3, an empty ring is 0 or 1."
+    },
+    {
+      "name": "Loader",
+      "group": "Dots",
+      "summary": "A small ring of 60 dots slowly turning, with a tail that fades: Daira's only loading indicator."
+    },
+    {
+      "name": "TabBar",
+      "group": "Navigation",
+      "summary": "Three tabs at the bottom: Home, My week, Settings."
+    },
+    {
+      "name": "Icon",
+      "group": "Foundations",
+      "summary": "Tabler outline icons drawn in currentColor on a 24px grid, stroke 2, round caps and joins."
+    }
+  ],
+  "assetGroups": [
+    {
+      "name": "Logos",
+      "tile": "l",
+      "order": [
+        "daira-mark.svg",
+        "daira-lockup.svg",
+        "daira-lockup-rtl.svg",
+        "daira-wordmark-ar.svg"
+      ],
+      "files": [
+        {
+          "path": "assets/Logos/daira-mark.svg",
+          "id": "ea90f50015b060cf0914dfdd6987753f"
+        },
+        {
+          "path": "assets/Logos/daira-lockup.svg",
+          "id": "8b166b730a88d5d5ac9bbb4fe459f92c"
+        },
+        {
+          "path": "assets/Logos/daira-lockup-rtl.svg",
+          "id": "55f9a28a2e6598535dedf97d99ce5a58"
+        },
+        {
+          "path": "assets/Logos/daira-wordmark-ar.svg",
+          "id": "d9247e5234a43359be530e2bbf420388"
+        }
+      ]
+    },
+    {
+      "name": "Icons",
+      "tile": "s",
+      "order": [
+        "home.svg",
+        "chart-donut.svg",
+        "settings.svg",
+        "book.svg",
+        "cup.svg",
+        "moon.svg",
+        "device-mobile-off.svg",
+        "share.svg",
+        "arrow-left.svg",
+        "arrow-right.svg",
+        "dots-vertical.svg",
+        "minus.svg",
+        "plus.svg",
+        "copy.svg",
+        "check.svg"
+      ],
+      "files": [
+        {
+          "path": "assets/Icons/home.svg",
+          "id": "ddd3713ae3b4e51f39dc673b35d84e16"
+        },
+        {
+          "path": "assets/Icons/chart-donut.svg",
+          "id": "8df938c9510e4064f8eb5ec1942c9063"
+        },
+        {
+          "path": "assets/Icons/settings.svg",
+          "id": "4b0213b890f65dbcf3097d53e71dacbf"
+        },
+        {
+          "path": "assets/Icons/book.svg",
+          "id": "2698da86e375a7e8dc06a0888f9c298d"
+        },
+        {
+          "path": "assets/Icons/cup.svg",
+          "id": "4cc6abc78bcc0a26f548c7833ef9275d"
+        },
+        {
+          "path": "assets/Icons/moon.svg",
+          "id": "214d95172b45613c558df0140744483b"
+        },
+        {
+          "path": "assets/Icons/device-mobile-off.svg",
+          "id": "13a3123706943364057aed5915977ac6"
+        },
+        {
+          "path": "assets/Icons/share.svg",
+          "id": "e644791a84a006e287d9f16dc17fdfcb"
+        },
+        {
+          "path": "assets/Icons/arrow-left.svg",
+          "id": "264e9489c4e5bd46ac928f2947676724"
+        },
+        {
+          "path": "assets/Icons/arrow-right.svg",
+          "id": "84de14e5b613e3d2a9da8061fc902749"
+        },
+        {
+          "path": "assets/Icons/dots-vertical.svg",
+          "id": "d8084fa2825bd3b329dbf92a688255b0"
+        },
+        {
+          "path": "assets/Icons/minus.svg",
+          "id": "5e5479310a5af5c66df12cb35341ecb4"
+        },
+        {
+          "path": "assets/Icons/plus.svg",
+          "id": "1edfae4ce459c6eb026c83add54fe73e"
+        },
+        {
+          "path": "assets/Icons/copy.svg",
+          "id": "427fb8b408ba3762a04b11cc4694145e"
+        },
+        {
+          "path": "assets/Icons/check.svg",
+          "id": "f43312c6e842c764f8b73528d14b978b"
+        }
+      ]
+    }
+  ],
+  "storage": {
+    "files": {
+      "assets/Icons/arrow-left.svg": {
+        "store": "blob",
+        "id": "264e9489c4e5bd46ac928f2947676724",
+        "bytes": 265,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/arrow-right.svg": {
+        "store": "blob",
+        "id": "84de14e5b613e3d2a9da8061fc902749",
+        "bytes": 266,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/book.svg": {
+        "store": "blob",
+        "id": "2698da86e375a7e8dc06a0888f9c298d",
+        "bytes": 366,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/chart-donut.svg": {
+        "store": "blob",
+        "id": "8df938c9510e4064f8eb5ec1942c9063",
+        "bytes": 359,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/check.svg": {
+        "store": "blob",
+        "id": "f43312c6e842c764f8b73528d14b978b",
+        "bytes": 216,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/copy.svg": {
+        "store": "blob",
+        "id": "427fb8b408ba3762a04b11cc4694145e",
+        "bytes": 471,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/cup.svg": {
+        "store": "blob",
+        "id": "4cc6abc78bcc0a26f548c7833ef9275d",
+        "bytes": 349,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/device-mobile-off.svg": {
+        "store": "blob",
+        "id": "13a3123706943364057aed5915977ac6",
+        "bytes": 387,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/dots-vertical.svg": {
+        "store": "blob",
+        "id": "d8084fa2825bd3b329dbf92a688255b0",
+        "bytes": 340,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/home.svg": {
+        "store": "blob",
+        "id": "ddd3713ae3b4e51f39dc673b35d84e16",
+        "bytes": 343,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/minus.svg": {
+        "store": "blob",
+        "id": "5e5479310a5af5c66df12cb35341ecb4",
+        "bytes": 210,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/moon.svg": {
+        "store": "blob",
+        "id": "214d95172b45613c558df0140744483b",
+        "bytes": 284,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/plus.svg": {
+        "store": "blob",
+        "id": "1edfae4ce459c6eb026c83add54fe73e",
+        "bytes": 238,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/settings.svg": {
+        "store": "blob",
+        "id": "4b0213b890f65dbcf3097d53e71dacbf",
+        "bytes": 774,
+        "type": "image/svg+xml"
+      },
+      "assets/Icons/share.svg": {
+        "store": "blob",
+        "id": "e644791a84a006e287d9f16dc17fdfcb",
+        "bytes": 410,
+        "type": "image/svg+xml"
+      },
+      "assets/Logos/daira-lockup-rtl.svg": {
+        "store": "blob",
+        "id": "55f9a28a2e6598535dedf97d99ce5a58",
+        "bytes": 7663,
+        "type": "image/svg+xml"
+      },
+      "assets/Logos/daira-lockup.svg": {
+        "store": "blob",
+        "id": "8b166b730a88d5d5ac9bbb4fe459f92c",
+        "bytes": 8022,
+        "type": "image/svg+xml"
+      },
+      "assets/Logos/daira-mark.svg": {
+        "store": "blob",
+        "id": "ea90f50015b060cf0914dfdd6987753f",
+        "bytes": 289,
+        "type": "image/svg+xml"
+      },
+      "assets/Logos/daira-wordmark-ar.svg": {
+        "store": "blob",
+        "id": "d9247e5234a43359be530e2bbf420388",
+        "bytes": 4293,
+        "type": "image/svg+xml"
+      }
+    },
+    "blobBytesUsed": 25545
+  }
+}

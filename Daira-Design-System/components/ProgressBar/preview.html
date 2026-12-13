@@ -1,0 +1,42 @@
+<!-- @dsCard group="Status" height=110 -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ProgressBar — preview</title>
+<style>
+.dr-col-wrap{display:flex;flex-direction:column;gap:var(--space-3);width:100%}
+.row{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center}
+.step-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4)}
+.step-label{font-size:14px;line-height:1.5;color:var(--ink)}
+.card-top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);margin-block-end:var(--space-3)}
+.card-name{font-size:18px;font-weight:600;line-height:1.4}
+.card-mid{display:flex;align-items:center;justify-content:space-between;margin-block-end:var(--space-3)}
+.avatars{display:flex;gap:4px}
+.checkin{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.checkin-t{font-size:16px;font-weight:600}
+.stats{display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-6)}
+.stat{display:flex;flex-direction:column;gap:4px}
+.stat-n{font-family:var(--font-mono);font-size:32px;line-height:1.1;color:var(--ink);white-space:nowrap}
+.stat-l{font-size:14px;color:var(--muted)}
+.came-back{margin:0;font-size:16px;line-height:1.5;color:var(--ink)}
+.btns{display:flex;flex-direction:column;gap:var(--space-3)}
+.mc{display:flex;flex-direction:column;align-items:center;gap:6px}
+.mc-l{font-size:12px;color:var(--muted)}
+.score{font-family:var(--font-mono);font-size:28px;color:var(--ink)}
+.streak-t{font-size:16px;font-weight:600}
+.icons{display:grid;grid-template-columns:repeat(7,minmax(72px,1fr));gap:var(--space-4) var(--space-3);width:100%}
+.ic{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink)}
+.ic-n{font-family:var(--font-mono);font-size:10px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="root" class="dr-preview" dir="rtl" lang="ar"></div>
+<script>
+  var D = window.Daira, h = React.createElement;
+  function R(el) { ReactDOM.createRoot(document.getElementById('root')).render(el); }
+  R(h('div',{className:'dr-col-wrap',style:{maxWidth:350,width:'100%'}},
+    h(D.ProgressBar,{value:8,max:10,label:'8 من 10 جلسات معًا هذا الأسبوع'}),
+    h(D.ProgressBar,{value:9,max:10,'aria-label':'L3 Réseaux'})
+  ));
+</script>
+</body>
+</html>
