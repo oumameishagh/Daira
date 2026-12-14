@@ -180,7 +180,7 @@ export default function Circle({ params, query }) {
     .map((id) => members.docs.find((m) => m.id === id))
     .filter(Boolean)
     .map((m) => {
-      const status = memberStatus(m, now, st.live);
+      const status = memberStatus(m, now, st);
       const name = m.name || '';
       return { id: m.id, name, you: m.id === uid, initial: initialOf(name), status, label: `${name} · ${t(STATUS_WORD[status])}` };
     });

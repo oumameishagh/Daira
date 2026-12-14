@@ -53,28 +53,41 @@ describe('sessionState', () => {
 
 describe('memberStatus', () => {
   const now = T0;
-  const m = (status, agoMs) => ({ status, lastSeen: agoMs == null ? undefined : { toMillis: () => now - agoMs } });
+  const live = (phase = 'focus') => ({ live: true, phase, sessionId: 's1' });
+  const idle = { live: false, phase: 'idle', sessionId: null };
+  const m = (status, agoMs, sessionId = 's1') => ({ status, sessionId, lastSeen: agoMs == null ? undefined : { toMillis: () => now - agoMs } });
 
-  it('shows the session status while a session runs', () => {
-    expect(memberStatus(m('focus', 1000), now)).toBe('focus');
-    expect(memberStatus(m('break', 1000), now)).toBe('break');
-    expect(memberStatus(m('left', 1000), now)).toBe('left');
-    expect(memberStatus(m('idle', 1000), now)).toBe('idle');
+  it('shows the session phase for members in it', () => {
+    expect(memberStatus(m('focus', 1000), now, live())).toBe('focus');
+    expect(memberStatus(m('focus', 1000), now, live('break'))).toBe('break'); // nobody has to write the break
+    expect(memberStatus(m('break', 1000), now, live('break'))).toBe('break');
+    expect(memberStatus(m('left', 1000), now, live())).toBe('left');
+    expect(memberStatus(m('idle', 1000), now, live())).toBe('idle'); // ended it for themselves
   });
 
-  it('is offline after 150 s without a heartbeat, in or out of a session', () => {
-    expect(memberStatus(m('focus', 151000), now)).toBe('offline');
-    expect(memberStatus(m('idle', 151000), now, false)).toBe('offline');
-    expect(memberStatus(m('focus', 149000), now)).toBe('focus');
+  it('keeps "out of the circle" however long it lasts, but a silent phone in focus reads offline', () => {
+    expect(memberStatus(m('left', 600000), now, live())).toBe('left');
+    expect(memberStatus(m('focus', 151000), now, live())).toBe('offline');
+    expect(memberStatus(m('focus', 149000), now, live())).toBe('focus');
   });
 
-  it('is "here" between sessions, whatever status was left behind', () => {
-    expect(memberStatus(m('focus', 1000), now, false)).toBe('idle');
-    expect(memberStatus(m('left', 1000), now, false)).toBe('idle');
+  it('ignores a status left over from another session', () => {
+    expect(memberStatus(m('left', 1000, 'old'), now, live())).toBe('idle');
+    expect(memberStatus(m('focus', 1000, null), now, live())).toBe('idle');
+    expect(memberStatus(m('left', 600000, 'old'), now, live())).toBe('offline');
+  });
+
+  it('is here or offline between sessions', () => {
+    expect(memberStatus(m('focus', 1000), now, idle)).toBe('idle');
+    expect(memberStatus(m('left', 1000), now, idle)).toBe('idle');
+    expect(memberStatus(m('idle', 151000), now, idle)).toBe('offline');
+    expect(memberStatus(m('idle', undefined), now, idle)).toBe('idle');
   });
 
   it('counts only members in focus or break', () => {
-    expect(studyingCount([m('focus', 0), m('break', 0), m('left', 0), m('idle', 0), m('focus', 200000)], now)).toBe(2);
+    const ms = [m('focus', 0), m('break', 0), m('left', 0), m('idle', 0), m('focus', 200000), m('focus', 0, 'old')];
+    expect(studyingCount(ms, now, live())).toBe(2);
+    expect(studyingCount(ms, now, idle)).toBe(0);
   });
 });
 

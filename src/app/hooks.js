@@ -1,5 +1,5 @@
 /* Small hooks shared by the app pages: live Firestore reads, visibility on screen, and a ticking clock. */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { fb } from '../firebase/init.js';
 import { onClockChange, serverNow } from '../firebase/clock.js';
@@ -55,15 +55,16 @@ export function useInView(rootMargin = '120px') {
   return [ref, inView];
 }
 
-/* Server time for a page that shows a circle's session: refreshed every 10 s while a session runs, at the
-   exact moment a phase ends, and every 30 s otherwise (heartbeats going stale). */
-export function useSessionNow(circle) {
+/* Server time for a page that shows a circle's session: refreshed every `every` ms while a session runs
+   (10 s on the circle page, 1 s for the session timer), at the exact moment a phase ends, and every 30 s
+   otherwise (heartbeats going stale). */
+export function useSessionNow(circle, every = 10000) {
   const [, setTick] = useState(0);
   const now = serverNow(); // read on every render: fresh whenever the circle changes, not only on the timer
   const st = sessionState(circle, now);
   useEffect(() => {
     let wait = 30000;
-    if (st.live) wait = st.phaseEndsAt ? Math.max(50, Math.min(10000, st.phaseEndsAt - serverNow() + 50)) : 1000;
+    if (st.live) wait = st.phaseEndsAt ? Math.max(50, Math.min(every, st.phaseEndsAt - serverNow() + 50)) : Math.min(every, 1000);
     const id = setTimeout(() => setTick((x) => x + 1), wait);
     return () => clearTimeout(id);
   });
@@ -71,19 +72,20 @@ export function useSessionNow(circle) {
   return now;
 }
 
-/* The inline size of an element, kept up to date (sizes the circle's ring to its column). */
+/* The inline size of an element, kept up to date (sizes a ring to its column). A callback ref, so it
+   follows the element even when the page swaps it (a loader giving way to the real layout). */
 export function useWidth(fallback = 320) {
-  const ref = useRef(null);
   const [width, setWidth] = useState(fallback);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
+  const observer = useRef(null);
+  const ref = useCallback((el) => {
+    if (observer.current) { observer.current.disconnect(); observer.current = null; }
+    if (!el) return;
     setWidth(el.clientWidth || fallback);
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
+    observer.current = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    observer.current.observe(el);
   }, [fallback]);
+  useEffect(() => () => { if (observer.current) observer.current.disconnect(); }, []);
   return [ref, width];
 }
 

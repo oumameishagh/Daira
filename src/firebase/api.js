@@ -1,7 +1,8 @@
 /* Reads and writes for Daira's data model. The rules themselves live in src/lib/score.js (pure);
    this file only moves data between Firestore and those functions. */
 import {
-  arrayRemove, collection, doc, documentId, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, where, writeBatch,
+  arrayRemove, collection, doc, documentId, getDoc, getDocs, increment, query, runTransaction, serverTimestamp, setDoc, where,
+  writeBatch,
 } from 'firebase/firestore';
 import { fb } from './init.js';
 import { addDays, dayKey } from '../lib/time.js';
@@ -215,4 +216,46 @@ export async function startSession(code, { focusMin, breakMin }) {
   } catch (e) {
     throw e instanceof CircleError ? e : new CircleError('net_err');
   }
+}
+
+/* ---------- On the session page ---------- */
+
+/* Entering the session page: status = the phase (or 'left' if the page opened in the background). The
+   first time in this session also resets `leaves` and records the sessionId; a reload keeps the count. */
+export async function enterSession(uid, code, { sessionId, status, name }) {
+  const ref = memberRef(code, uid);
+  let again = false;
+  try {
+    const snap = await getDoc(ref);
+    again = snap.exists() && snap.get('sessionId') === sessionId;
+  } catch { /* offline with nothing cached: treat as the first time */ }
+  const fields = again ? { status } : { status, sessionId, leaves: 0, ...(name ? { name } : {}) };
+  return stampAndCalibrate(ref, fields).catch(() => {});
+}
+
+/* The page went to the background: out of the circle, one more time left. */
+export function markLeft(uid, code) {
+  setDoc(memberRef(code, uid), { status: 'left', leaves: increment(1), lastSeen: serverTimestamp() }, { merge: true }).catch(() => {});
+}
+
+/* Back on the page (status = the current phase), or done with the session (status = 'idle'). */
+export function markStatus(uid, code, status) {
+  stampAndCalibrate(memberRef(code, uid), { status }).catch(() => {});
+}
+
+const PHASE_ORDER = { focus: 0, break: 1, idle: 2 };
+
+/* Write a phase change the clock says has happened (focus → break → idle). Every phone in the session
+   tries; the transaction checks the sessionId and the phase written so far, so only the first one writes
+   and the phase never goes back. */
+export function advancePhase(code, sessionId, target) {
+  return runTransaction(fb().db, async (tx) => {
+    const snap = await tx.get(circleRef(code));
+    if (!snap.exists()) return false;
+    const c = snap.data();
+    const from = PHASE_ORDER[c.phase] ?? PHASE_ORDER.idle;
+    if (c.sessionId !== sessionId || PHASE_ORDER[target] <= from) return false;
+    tx.update(circleRef(code), { phase: target });
+    return true;
+  });
 }

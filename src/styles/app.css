@@ -200,3 +200,23 @@
 }
 .circle-away { display: flex; flex-direction: column; gap: var(--space-4); align-items: flex-start; }
 .circle-away .dr-btn { align-self: stretch; }
+
+/* ---------- Session /circle/:code/session (issue #13), full screen ---------- */
+.session {
+  box-sizing: border-box; min-block-size: 100dvh; max-inline-size: var(--size-content); margin-inline: auto;
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center;
+  padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-5) calc(var(--space-4) + env(safe-area-inset-bottom));
+}
+.session-wait { justify-content: center; }
+.session-instruction { margin: 0; font: var(--text-body-sm); color: var(--muted); max-inline-size: 26em; }
+.session-stage { flex: 1; inline-size: 100%; display: flex; align-items: center; justify-content: center; }
+.session-dial { position: relative; flex: none; }
+.session-center {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--space-2); pointer-events: none;
+}
+.session-time { font: var(--text-timer); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.session-phase { font-size: 16px; font-weight: 600; color: var(--primary); }
+.session-phase.is-break { color: var(--ink); } /* amber is for the ring only: too light for text */
+.session-note { margin: 0; min-block-size: 3em; max-inline-size: 22em; font-size: 16px; line-height: 1.5; }
+.session-end { color: var(--muted); }

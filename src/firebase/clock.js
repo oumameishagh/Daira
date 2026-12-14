@@ -6,14 +6,21 @@ import { getDocFromCache, serverTimestamp, setDoc } from 'firebase/firestore';
 import { toMillis } from '../lib/session.js';
 
 let offset = 0;
+let measured = false;
 const listeners = new Set();
+
+/* Whether the offset has been measured at least once. Until then a phone with a wrong clock must not decide
+   anything for the circle (such as ending a phase). */
+export function clockMeasured() {
+  return measured;
+}
 
 export function serverNow() {
   return Date.now() + offset;
 }
 
-/* Called when a measurement moves the offset by more than a second (the first one, on a phone whose
-   clock is off). Returns the unsubscribe function. */
+/* Called after the first measurement, and whenever one moves the offset by more than a second.
+   Returns the unsubscribe function. */
 export function onClockChange(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
@@ -29,7 +36,8 @@ export async function stampAndCalibrate(ref, fields = {}) {
   const seen = toMillis((await getDocFromCache(ref)).get('lastSeen'));
   if (seen == null) return;
   const next = seen - (t0 + t1) / 2;
-  const moved = Math.abs(next - offset) > 1000;
+  const notify = !measured || Math.abs(next - offset) > 1000;
   offset = next;
-  if (moved) listeners.forEach((fn) => fn());
+  measured = true;
+  if (notify) listeners.forEach((fn) => fn());
 }

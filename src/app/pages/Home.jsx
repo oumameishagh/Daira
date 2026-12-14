@@ -53,10 +53,11 @@ function CircleCard({ t, circle, weekId, now }) {
   const [ref, inView] = useInView();
   const members = useCollection(inView ? ['circles', circle.id, 'members'] : null);
   const week = useDocData(inView ? ['circles', circle.id, 'weeks', weekId] : null);
-  const live = sessionState(circle, now).live; // a session nobody ended has simply run out
+  const session = sessionState(circle, now); // a session nobody ended has simply run out
+  const live = session.live;
   // Member docs of people still in the circle, in join order (a doc left behind by a failed leave is ignored).
   const current = (circle.members || []).map((id) => members.docs.find((m) => m.id === id)).filter(Boolean);
-  const studying = studyingCount(current, now);
+  const studying = studyingCount(current, now, session);
   const done = (week.data && week.data.sessionsDone) || 0;
   const goal = circle.weeklyGoal || 10;
   return (
