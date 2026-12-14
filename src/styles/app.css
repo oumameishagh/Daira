@@ -90,3 +90,17 @@
 .member-dots .dr-avatar { background: var(--paper); }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center; padding-block: var(--space-6); }
 .empty-state .two-buttons { align-self: stretch; }
+
+/* ---------- Create or join sheet (issue #10) ---------- */
+.sheet-form { display: flex; flex-direction: column; gap: var(--space-5); }
+.sheet-form[hidden] { display: none; }
+.sheet-field { display: flex; flex-direction: column; gap: var(--space-2); }
+.sheet-field .dr-stepper { align-self: flex-start; }
+/* Two long labels share the width: let them wrap onto two short lines rather than overflow. */
+.sheet-tabs .dr-seg-opt { padding-inline: var(--space-3); font-size: 15px; line-height: 1.2; padding-block: 6px; }
+.sheet-created { display: flex; flex-direction: column; gap: var(--space-6); }
+.created-code { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; padding-block-start: var(--space-2); }
+.created-code:focus { outline: none; }
+.created-code:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; border-radius: var(--radius-card); }
+.created-name { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.created-code .code-xl { margin-inline-end: -0.2em; } /* letter-spacing trails the last letter: keep it centred */

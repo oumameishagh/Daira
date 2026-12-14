@@ -26,6 +26,18 @@ function jsonSection() {
       if (!data) this.error(`No section "${section}" in ${file}`);
       return 'export default ' + JSON.stringify(data) + ';';
     },
+    /* Dev server: the sections are virtual modules, so an edited JSON file does not reach them by itself.
+       Drop the stale sections and reload the page. */
+    handleHotUpdate({ file, server }) {
+      if (!file.endsWith('.json')) return undefined;
+      const stale = [...server.moduleGraph.idToModuleMap.entries()]
+        .filter(([id]) => id.startsWith(PREFIX + file + '?'))
+        .map(([, mod]) => mod);
+      if (!stale.length) return undefined;
+      stale.forEach((mod) => server.moduleGraph.invalidateModule(mod));
+      server.ws.send({ type: 'full-reload' });
+      return [];
+    },
   };
 }
 

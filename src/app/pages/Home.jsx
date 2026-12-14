@@ -9,6 +9,7 @@ import { dayFractions, dayPoints } from '../../lib/score.js';
 import { GOALS, cleanGoals } from '../goals.js';
 import { initialOf, useCollection, useDocData, useInView, useNow } from '../hooks.js';
 import { studyingCount } from '../presence.js';
+import CreateJoinSheet from '../sheets/CreateJoinSheet.jsx';
 
 /* "Study 2h10 / 3h": what today reached next to the goal, for each of the four goals. */
 function goalLines(lang, d, goals) {
@@ -93,14 +94,14 @@ export default function Home() {
   const profile = useDocData(uid ? ['users', uid] : null);
   const day = useDocData(uid ? ['users', uid, 'days', today] : null);
   const circles = useCollection(uid ? ['circles'] : null, uid ? ['members', 'array-contains', uid] : null);
-  const [sheet, setSheet] = useState(null); // 'create' | 'join': the sheet arrives with issue #10
+  const [sheet, setSheet] = useState(null); // 'create' | 'join': which tab the sheet opens on
 
   const name = (profile.data && profile.data.name) || (user && user.name) || '';
   const goals = cleanGoals(profile.data && profile.data.goals);
   const list = circles.docs.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), lang));
 
   return (
-    <div className="home" data-sheet={sheet || undefined}>
+    <div className="home">
       <header className="greeting-row">
         <h1 className="greeting">{now.getHours() < 18 ? t('greet_morning', { name }) : t('greet_evening', { name })}</h1>
         <Avatar initial={initialOf(name)} size={36} />
@@ -128,6 +129,8 @@ export default function Home() {
           <CircleActions t={t} onOpen={setSheet} />
         </section>
       )}
+
+      {sheet ? <CreateJoinSheet tab={sheet} onClose={() => setSheet(null)} /> : null}
     </div>
   );
 }

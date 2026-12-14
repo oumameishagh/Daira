@@ -16,17 +16,24 @@ export function Card({ as, className, children, ...rest }) {
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /* Bottom sheet over an ink-20 scrim (or `inline`). Escape and scrim tap call onClose.
-   Focus moves into the sheet when it opens, stays inside while open, and returns when it closes. */
-export function BottomSheet({ open = true, title, onClose, inline, children, className }) {
+   Focus moves into the sheet when it opens, stays inside while open, and returns when it closes.
+   `label` names the dialog when it has no visible title. */
+export function BottomSheet({ open = true, title, label, onClose, inline, children, className }) {
   const titleId = useId();
   const sheetRef = useRef(null);
+  /* Remember what had focus when the sheet opened, during that render: by the time effects run, a field
+     inside the sheet may already have taken focus with autoFocus. */
+  const openerRef = useRef(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current && typeof document !== 'undefined') openerRef.current = document.activeElement;
+  wasOpen.current = open;
 
   useEffect(() => {
     if (!open || inline) return undefined;
     function onKey(e) {
       if (e.key === 'Escape' && onClose) onClose();
       if (e.key === 'Tab' && sheetRef.current) {
-        const items = sheetRef.current.querySelectorAll(FOCUSABLE);
+        const items = [...sheetRef.current.querySelectorAll(FOCUSABLE)].filter((x) => x.getClientRects().length); // skip hidden ones
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1];
         if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -39,9 +46,9 @@ export function BottomSheet({ open = true, title, onClose, inline, children, cla
 
   useEffect(() => {
     if (!open || inline) return undefined;
-    const prev = document.activeElement;
+    const prev = openerRef.current;
     const el = sheetRef.current;
-    if (el && !el.contains(document.activeElement)) el.focus();
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true }); // it may still be rising into view
     return () => { if (prev && prev.focus && document.contains(prev)) prev.focus(); };
   }, [open, inline]);
 
@@ -51,6 +58,7 @@ export function BottomSheet({ open = true, title, onClose, inline, children, cla
       ref={sheetRef} tabIndex={-1}
       className={cx('dr-sheet', inline && 'is-inline', className)} role="dialog"
       aria-modal={inline ? undefined : 'true'} aria-labelledby={title ? titleId : undefined}
+      aria-label={title ? undefined : label}
     >
       <span className="dr-sheet-handle" aria-hidden="true" />
       {title ? <h2 id={titleId} className="dr-sheet-title">{title}</h2> : null}
