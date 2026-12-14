@@ -8,3 +8,13 @@
 .app-main.has-tabs { padding-block-end: calc(var(--size-tab-bar) + env(safe-area-inset-bottom) + var(--space-8)); }
 .app-main.is-full { max-inline-size: none; padding: 0; }
 .page-title { font: var(--text-title); }
+
+/* Welcome /start */
+.start {
+  display: flex; flex-direction: column; gap: var(--space-6);
+  min-block-size: calc(100dvh - 2 * var(--space-8)); justify-content: center;
+  padding-block: var(--space-8);
+}
+.start-ring { align-self: center; margin-block-end: var(--space-2); }
+.start .page-title { text-align: center; }
+.start-actions { display: flex; flex-direction: column; gap: var(--space-3); }

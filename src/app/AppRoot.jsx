@@ -2,6 +2,9 @@
 import { useEffect, useRef } from 'react';
 import { TabBar, ToastHost, cx } from '../ui/index.js';
 import { useT } from '../i18n/app.js';
+import { authReady } from '../firebase/init.js';
+import { getUser, setUser } from '../lib/prefs.js';
+import { navigate } from '../router.jsx';
 import '../styles/app.css';
 import Start from './pages/Start.jsx';
 import Goals from './pages/Goals.jsx';
@@ -24,6 +27,21 @@ export default function AppRoot({ route, params, query, path }) {
     if (firstRender.current) { firstRender.current = false; return; }
     if (mainRef.current) mainRef.current.focus({ preventScroll: true });
   }, [path]);
+
+  /* The saved user must still be this device's Firebase account (site data may have been cleared).
+     If not, forget it and start again. Works offline: Firebase restores the account from the device. */
+  useEffect(() => {
+    const saved = getUser();
+    if (!saved) return undefined;
+    let alive = true;
+    authReady().then((user) => {
+      if (alive && (!user || user.uid !== saved.uid)) {
+        setUser(null);
+        navigate('/start', { replace: true });
+      }
+    });
+    return () => { alive = false; };
+  }, []);
 
   const Page = PAGES[route.name];
   const tabs = [

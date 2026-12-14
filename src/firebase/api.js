@@ -1,6 +1,6 @@
 /* Reads and writes for Daira's data model. The rules themselves live in src/lib/score.js (pure);
    this file only moves data between Firestore and those functions. */
-import { collection, doc, documentId, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
+import { collection, doc, documentId, getDoc, getDocs, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { fb } from './init.js';
 import { addDays, dayKey } from '../lib/time.js';
 import { DEFAULT_GOALS, scoreUpdate } from '../lib/score.js';
@@ -11,6 +11,17 @@ export const WINDOW_DAYS = 120;
 export const userRef = (uid) => doc(fb().db, 'users', uid);
 export const dayRef = (uid, key) => doc(fb().db, 'users', uid, 'days', key);
 export const recordsRef = (uid) => doc(fb().db, 'users', uid, 'records', 'main');
+
+/* A write is saved on the device at once and sent when the network allows. Wait for the server up to
+   `ms`, then carry on: on a slow connection the user should not stare at a button. */
+export function settled(write, ms = 5000) {
+  return Promise.race([write, new Promise((resolve) => setTimeout(resolve, ms))]);
+}
+
+/* users/{uid} = { name, lang, createdAt }. Merged, so signing in again on the same device keeps the goals. */
+export function createProfile(uid, { name, lang }) {
+  return settled(setDoc(userRef(uid), { name, lang, createdAt: serverTimestamp() }, { merge: true }));
+}
 
 /* Recompute today's score, this week's score, the streak and the records after anything that changes a
    score (a session ending, the evening check-in, new goals). Returns what it computed, for the UI. */
