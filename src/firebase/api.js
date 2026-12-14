@@ -18,6 +18,17 @@ export function settled(write, ms = 5000) {
   return Promise.race([write, new Promise((resolve) => setTimeout(resolve, ms))]);
 }
 
+export async function getProfile(uid) {
+  const snap = await getDoc(userRef(uid));
+  return snap.exists() ? snap.data() : null;
+}
+
+/* users/{uid}.goals = { studyH, pattern, sleepH, phoneFreeH }, then today's score follows the new goals. */
+export async function saveGoals(uid, goals) {
+  await settled(setDoc(userRef(uid), { goals }, { merge: true }));
+  recomputeScores(uid, { goals }).catch(() => { /* recomputed again after the next session or check-in */ });
+}
+
 /* users/{uid} = { name, lang, createdAt }. Merged, so signing in again on the same device keeps the goals. */
 export function createProfile(uid, { name, lang }) {
   return settled(setDoc(userRef(uid), { name, lang, createdAt: serverTimestamp() }, { merge: true }));
