@@ -1,8 +1,8 @@
-/* Landing strings only: named JSON imports let the bundler leave the app strings out of the landing. */
+/* Landing strings only (the ?section=landing import keeps app strings out of the landing chunk, see vite.config.js). */
 import { useMemo } from 'react';
-import { landing as ar } from './ar.json';
-import { landing as fr } from './fr.json';
-import { landing as en } from './en.json';
+import ar from './ar.json?section=landing';
+import fr from './fr.json?section=landing';
+import en from './en.json?section=landing';
 import { makeT, useLang } from './index.jsx';
 
 const DICTS = { ar, fr, en };

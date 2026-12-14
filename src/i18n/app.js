@@ -1,8 +1,8 @@
 /* App strings and formatting helpers. */
 import { useMemo } from 'react';
-import { app as ar } from './ar.json';
-import { app as fr } from './fr.json';
-import { app as en } from './en.json';
+import ar from './ar.json?section=app';
+import fr from './fr.json?section=app';
+import en from './en.json?section=app';
 import { intlLocale, makeT, useLang } from './index.jsx';
 
 const DICTS = { ar, fr, en };

@@ -1,0 +1,7 @@
+/* Landing styles (placeholder layout; the full layout arrives with issue #18). */
+.landing-header { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5); flex-wrap: wrap; }
+.landing-logo { font-weight: 600; font-size: 18px; color: var(--ink); text-decoration: none; margin-inline-end: auto; }
+.landing-logo span { font-weight: 400; font-size: 14px; color: var(--muted); }
+.landing main { padding: var(--space-8) var(--space-5); max-inline-size: 420px; display: grid; gap: var(--space-4); }
+.landing h1 { font-weight: 600; font-size: clamp(40px, 12vw, 56px); line-height: 1.05; letter-spacing: -0.02em; }
+.landing p { font-size: 18px; line-height: 1.6; color: var(--muted); }

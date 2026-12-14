@@ -1,8 +1,36 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+/* `import ar from './ar.json?section=landing'` loads only that section of the JSON file.
+   The landing and the app import different sections of the same src/i18n/*.json files, so each
+   chunk carries only its own strings (a plain named import keeps the whole file in the shared chunk). */
+function jsonSection() {
+  const PREFIX = '\0json-section:';
+  return {
+    name: 'daira-json-section',
+    enforce: 'pre',
+    async resolveId(source, importer) {
+      const m = source.match(/^(.*\.json)\?section=(\w+)$/);
+      if (!m) return null;
+      const resolved = await this.resolve(m[1], importer, { skipSelf: true });
+      return resolved ? PREFIX + resolved.id + '?' + m[2] : null;
+    },
+    load(id) {
+      if (!id.startsWith(PREFIX)) return null;
+      const rest = id.slice(PREFIX.length);
+      const q = rest.lastIndexOf('?');
+      const file = rest.slice(0, q), section = rest.slice(q + 1);
+      this.addWatchFile(file);
+      const data = JSON.parse(readFileSync(file, 'utf8'))[section];
+      if (!data) this.error(`No section "${section}" in ${file}`);
+      return 'export default ' + JSON.stringify(data) + ';';
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [jsonSection(), react()],
   build: {
     target: 'es2020',
     rolldownOptions: {

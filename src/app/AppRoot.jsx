@@ -1,0 +1,42 @@
+/* The app shell: toasts, the page for the current route, and the tab bar on the pages that have it. */
+import { useEffect, useRef } from 'react';
+import { TabBar, ToastHost, cx } from '../ui/index.js';
+import { useT } from '../i18n/app.js';
+import '../styles/app.css';
+import Start from './pages/Start.jsx';
+import Goals from './pages/Goals.jsx';
+import Home from './pages/Home.jsx';
+import Circle from './pages/Circle.jsx';
+import Session from './pages/Session.jsx';
+import Week from './pages/Week.jsx';
+import Settings from './pages/Settings.jsx';
+import How from './pages/How.jsx';
+
+const PAGES = { start: Start, goals: Goals, home: Home, circle: Circle, session: Session, week: Week, settings: Settings, how: How };
+
+export default function AppRoot({ route, params, query, path }) {
+  const t = useT();
+  const mainRef = useRef(null);
+  const firstRender = useRef(true);
+
+  /* After a navigation, move focus to the new page so screen readers and keyboards start at its top. */
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    if (mainRef.current) mainRef.current.focus({ preventScroll: true });
+  }, [path]);
+
+  const Page = PAGES[route.name];
+  const tabs = [
+    { key: 'home', icon: 'home', label: t('tab_home'), href: '/home' },
+    { key: 'week', icon: 'chart-donut', label: t('tab_week'), href: '/week' },
+    { key: 'settings', icon: 'settings', label: t('tab_settings'), href: '/settings' },
+  ];
+  return (
+    <ToastHost>
+      <main ref={mainRef} tabIndex={-1} className={cx('app-main', route.tab && 'has-tabs', route.name === 'session' && 'is-full')}>
+        <Page key={path} params={params} query={query} />
+      </main>
+      {route.tab ? <TabBar fixed items={tabs} active={route.tab} label={t('tab_bar')} /> : null}
+    </ToastHost>
+  );
+}
