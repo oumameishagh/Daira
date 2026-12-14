@@ -6,6 +6,8 @@ import { useLang } from '../../i18n/index.jsx';
 import { getUser } from '../../lib/prefs.js';
 import { dayKey, isoWeekId } from '../../lib/time.js';
 import { dayFractions, dayPoints } from '../../lib/score.js';
+import { sessionState } from '../../lib/session.js';
+import { serverNow } from '../../firebase/clock.js';
 import { GOALS, cleanGoals } from '../goals.js';
 import { initialOf, useCollection, useDocData, useInView, useNow } from '../hooks.js';
 import { studyingCount } from '../presence.js';
@@ -51,7 +53,7 @@ function CircleCard({ t, circle, weekId, now }) {
   const [ref, inView] = useInView();
   const members = useCollection(inView ? ['circles', circle.id, 'members'] : null);
   const week = useDocData(inView ? ['circles', circle.id, 'weeks', weekId] : null);
-  const live = circle.phase === 'focus' || circle.phase === 'break';
+  const live = sessionState(circle, now).live; // a session nobody ended has simply run out
   // Member docs of people still in the circle, in join order (a doc left behind by a failed leave is ignored).
   const current = (circle.members || []).map((id) => members.docs.find((m) => m.id === id)).filter(Boolean);
   const studying = studyingCount(current, now);
@@ -117,7 +119,7 @@ export default function Home() {
         <section className="home-section" aria-labelledby="my-circles">
           <h2 id="my-circles" className="section-title">{t('my_circles')}</h2>
           <ul className="card-list">
-            {list.map((c) => <li key={c.id}><CircleCard t={t} circle={c} weekId={weekId} now={now.getTime()} /></li>)}
+            {list.map((c) => <li key={c.id}><CircleCard t={t} circle={c} weekId={weekId} now={serverNow()} /></li>)}
           </ul>
           <CircleActions t={t} onOpen={setSheet} />
         </section>

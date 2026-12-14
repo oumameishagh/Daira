@@ -6,7 +6,9 @@ import {
 import { fb } from './init.js';
 import { addDays, dayKey } from '../lib/time.js';
 import { DEFAULT_GOALS, scoreUpdate } from '../lib/score.js';
-import { isCode, randomCode } from '../lib/code.js';
+import { isCode, randomCode, randomId } from '../lib/code.js';
+import { sessionState } from '../lib/session.js';
+import { serverNow, stampAndCalibrate } from './clock.js';
 
 /* How many past days a recompute loads (streaks older than this continue from records.streakStart). */
 export const WINDOW_DAYS = 120;
@@ -152,12 +154,7 @@ export async function deleteUserData(uid) {
   const { db } = fb();
   const work = async () => {
     const circles = await getDocs(query(collection(db, 'circles'), where('members', 'array-contains', uid)));
-    for (const c of circles.docs) {
-      const batch = writeBatch(db);
-      batch.update(c.ref, { members: arrayRemove(uid) });
-      batch.delete(memberRef(c.id, uid));
-      await batch.commit();
-    }
+    for (const c of circles.docs) await removeFromCircle(uid, c.id);
     const days = await getDocs(collection(db, 'users', uid, 'days'));
     const refs = [...days.docs.map((d) => d.ref), recordsRef(uid), userRef(uid)];
     for (let i = 0; i < refs.length; i += 400) { // a batch holds at most 500 writes
@@ -168,6 +165,53 @@ export async function deleteUserData(uid) {
   };
   try {
     await online(work(), 20000);
+  } catch (e) {
+    throw e instanceof CircleError ? e : new CircleError('net_err');
+  }
+}
+
+/* ---------- On the circle page ---------- */
+
+/* Out of circles/{code}: uid out of `members` and the member document deleted, in one batch. */
+function removeFromCircle(uid, code) {
+  const batch = writeBatch(fb().db);
+  batch.update(circleRef(code), { members: arrayRemove(uid) });
+  batch.delete(memberRef(code, uid));
+  return batch.commit();
+}
+
+export async function leaveCircle(uid, code) {
+  try {
+    await online(removeFromCircle(uid, code));
+  } catch (e) {
+    throw e instanceof CircleError ? e : new CircleError('net_err');
+  }
+}
+
+/* Presence while on the circle page: `here` marks the member as present between sessions (status idle,
+   name repaired if the document lost it); every later beat only refreshes lastSeen. Each beat also
+   measures the server clock. Fire and forget: offline, the beats wait in the local queue. */
+export function heartbeat(uid, code, { here = false, name } = {}) {
+  const fields = here ? { status: 'idle', ...(name ? { name } : {}) } : {};
+  stampAndCalibrate(memberRef(code, uid), fields).catch(() => { /* not a member any more, or offline */ });
+}
+
+/* Start a session, as a transaction on the circle: only when no session is running (a session that ran
+   out counts as none). If someone else started one a moment earlier, theirs is the session: its id is
+   returned and nothing is written. */
+export async function startSession(code, { focusMin, breakMin }) {
+  const { db } = fb();
+  const attempt = runTransaction(db, async (tx) => {
+    const snap = await tx.get(circleRef(code));
+    if (!snap.exists()) throw new CircleError('no_circle');
+    const running = sessionState(snap.data(), serverNow());
+    if (running.live) return running.sessionId;
+    const sessionId = randomId();
+    tx.update(circleRef(code), { phase: 'focus', sessionId, startedAt: serverTimestamp(), focusMin, breakMin });
+    return sessionId;
+  });
+  try {
+    return await online(attempt);
   } catch (e) {
     throw e instanceof CircleError ? e : new CircleError('net_err');
   }

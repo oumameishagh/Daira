@@ -151,3 +151,52 @@
 .how-dot.is-balance {
   background: conic-gradient(var(--goal-study) 0 25%, var(--goal-breaks) 0 50%, var(--goal-sleep) 0 75%, var(--goal-phone-free) 0);
 }
+
+/* ---------- Circle /circle/:code (issue #12) ---------- */
+.circle {
+  display: flex; flex-direction: column; gap: var(--space-5);
+  /* fill the screen between the top padding and the tab bar, so Start sits at the bottom on a short page */
+  min-block-size: calc(100dvh - var(--space-6) - var(--space-8) - var(--size-tab-bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.circle-bar { display: flex; align-items: center; gap: var(--space-2); }
+.circle-name { flex: 1; min-inline-size: 0; margin: 0; font-size: 22px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+.more { position: relative; }
+.more-btn { border: 0; background: transparent; cursor: pointer; font: inherit; margin-inline: 0 -12px; }
+.more-menu {
+  position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 4px); z-index: 30; min-inline-size: 200px; padding: 4px;
+  background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; box-shadow: 0 8px 24px rgba(30, 43, 60, 0.12);
+}
+.more-item {
+  display: block; inline-size: 100%; min-block-size: var(--size-tap); padding: 10px 14px; box-sizing: border-box;
+  font: inherit; font-size: 16px; color: var(--ink); text-align: start; background: transparent; border: 0; border-radius: 8px; cursor: pointer;
+}
+.more-item:hover { background: var(--paper); }
+.more-item:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.circle-ring { display: flex; justify-content: center; }
+.circle-ring-phase { font-size: 18px; font-weight: 600; }
+.circle-ring .is-focus .circle-ring-phase { color: var(--status-focus); }
+.circle-ring .is-break .circle-ring-phase { color: var(--status-break); }
+.challenge { display: flex; flex-direction: column; gap: var(--space-3); }
+.challenge-text { margin: 0; font-size: 15px; line-height: 1.45; }
+.circle-length { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.circle-live { align-self: flex-start; }
+.circle-members { display: flex; flex-direction: column; gap: var(--space-2); }
+.member-list { list-style: none; margin: 0; padding: 0; }
+.member-row { display: flex; align-items: center; gap: var(--space-3); min-block-size: 56px; }
+.member-row + .member-row { border-block-start: 1px solid var(--hairline); }
+.member-name { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.member-status { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 14px; color: var(--ink-70); }
+.member-status-dot { inline-size: 8px; block-size: 8px; border-radius: var(--radius-round); background: var(--ink); }
+.member-status.is-focus .member-status-dot { background: var(--status-focus); }
+.member-status.is-break .member-status-dot { background: var(--status-break); }
+.member-status.is-left .member-status-dot { background: var(--status-left); }
+.member-status.is-offline { color: var(--muted); }
+.member-status.is-offline .member-status-dot { background: var(--status-offline); }
+/* Start stays in reach above the tab bar; content scrolls under its paper band. */
+.circle-cta {
+  margin-block-start: auto; position: sticky; z-index: 5;
+  inset-block-end: calc(var(--size-tab-bar) + env(safe-area-inset-bottom));
+  padding-block: var(--space-3); background: var(--paper);
+}
+.circle-away { display: flex; flex-direction: column; gap: var(--space-4); align-items: flex-start; }
+.circle-away .dr-btn { align-self: stretch; }

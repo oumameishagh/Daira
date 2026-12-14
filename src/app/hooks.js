@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { fb } from '../firebase/init.js';
+import { onClockChange, serverNow } from '../firebase/clock.js';
+import { sessionState } from '../lib/session.js';
 
 /* Live data of one document: { data, ready, error }. `path` is an array like ['users', uid], or null to
    pause listening (the last data stays). */
@@ -13,7 +15,8 @@ export function useDocData(path) {
     setState((s) => ({ ...s, ready: false }));
     return onSnapshot(
       doc(fb().db, key),
-      (snap) => setState({ data: snap.exists() ? snap.data() : null, ready: true, error: null }),
+      // 'estimate': a serverTimestamp() just written reads as the local time until the server's arrives
+      (snap) => setState({ data: snap.exists() ? snap.data({ serverTimestamps: 'estimate' }) : null, ready: true, error: null }),
       (error) => setState({ data: null, ready: true, error }),
     );
   }, [key]);
@@ -31,7 +34,7 @@ export function useCollection(path, filter) {
     const q = filter ? query(col, where(...filter)) : col;
     return onSnapshot(
       q,
-      (snap) => setState({ docs: snap.docs.map((d) => ({ id: d.id, ...d.data() })), ready: true, error: null }),
+      (snap) => setState({ docs: snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })), ready: true, error: null }),
       (error) => setState({ docs: [], ready: true, error }),
     );
   }, [key]); // the key encodes both path and filter
@@ -50,6 +53,38 @@ export function useInView(rootMargin = '120px') {
     return () => io.disconnect();
   }, [rootMargin]);
   return [ref, inView];
+}
+
+/* Server time for a page that shows a circle's session: refreshed every 10 s while a session runs, at the
+   exact moment a phase ends, and every 30 s otherwise (heartbeats going stale). */
+export function useSessionNow(circle) {
+  const [, setTick] = useState(0);
+  const now = serverNow(); // read on every render: fresh whenever the circle changes, not only on the timer
+  const st = sessionState(circle, now);
+  useEffect(() => {
+    let wait = 30000;
+    if (st.live) wait = st.phaseEndsAt ? Math.max(50, Math.min(10000, st.phaseEndsAt - serverNow() + 50)) : 1000;
+    const id = setTimeout(() => setTick((x) => x + 1), wait);
+    return () => clearTimeout(id);
+  });
+  useEffect(() => onClockChange(() => setTick((x) => x + 1)), []); // the first measurement on a phone whose clock is off
+  return now;
+}
+
+/* The inline size of an element, kept up to date (sizes the circle's ring to its column). */
+export function useWidth(fallback = 320) {
+  const ref = useRef(null);
+  const [width, setWidth] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    setWidth(el.clientWidth || fallback);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fallback]);
+  return [ref, width];
 }
 
 /* The current time, refreshed every `ms` (the greeting switches at 18:00 without a reload). */

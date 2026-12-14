@@ -26,3 +26,9 @@ export function randomCode(bytes = cryptoBytes) {
   }
   return code;
 }
+
+/* An id for one session (16 hex characters). getRandomValues, not randomUUID: the latter needs https,
+   and phones on the LAN open the dev server over plain http. */
+export function randomId(bytes = (n) => crypto.getRandomValues(new Uint8Array(n))) {
+  return Array.from(bytes(8), (b) => b.toString(16).padStart(2, '0')).join('');
+}
