@@ -1,0 +1,93 @@
+rules_version = '2';
+
+// Daira security rules. Data model:
+//   users/{uid}/...                 the user's own tree (profile, days, records)
+//   circles/{code}                  name, weeklyGoal, members[], hostId, phase, sessionId, startedAt, focusMin, breakMin
+//   circles/{code}/members/{uid}    name, status, leaves, lastSeen
+//   circles/{code}/weeks/{weekId}   sessionsDone, countedSessions[]
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function circle(code) {
+      return /databases/$(database)/documents/circles/$(code);
+    }
+
+    function isMember(code) {
+      return signedIn() && exists(circle(code)) && request.auth.uid in get(circle(code)).data.members;
+    }
+
+    // Membership after this write (or batch / transaction) is applied.
+    function isMemberAfter(code) {
+      return signedIn() && request.auth.uid in getAfter(circle(code)).data.members;
+    }
+
+    // A user reads and writes only their own users/{uid} tree, including days and records.
+    match /users/{userId}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /circles/{code} {
+      // Any signed-in user can read a circle: joining by code needs it.
+      allow read: if signedIn();
+
+      // Create a circle only as its sole member and host, with a valid code and settings.
+      allow create: if signedIn()
+        && code.matches('^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$')
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.phase == 'idle'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 24
+        && request.resource.data.weeklyGoal is int
+        && request.resource.data.weeklyGoal >= 3
+        && request.resource.data.weeklyGoal <= 30;
+
+      // Members keep the member list as it is, or remove only themselves (leaving).
+      function membersKeptOrSelfRemoved() {
+        let before = resource.data.members;
+        let after = request.resource.data.members;
+        return after == before
+          || (after.size() == before.size() - 1
+              && before.hasAll(after)
+              && !(request.auth.uid in after));
+      }
+
+      // A non-member may add exactly themselves to `members`, and nothing else, while there are fewer than 8.
+      function selfJoin() {
+        let before = resource.data.members;
+        let after = request.resource.data.members;
+        return !(request.auth.uid in before)
+          && before.size() < 8
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && after.size() == before.size() + 1
+          && after.hasAll(before)
+          && request.auth.uid in after;
+      }
+
+      allow update: if signedIn()
+        && request.resource.data.members.size() <= 8
+        && ((request.auth.uid in resource.data.members && membersKeptOrSelfRemoved())
+            || selfJoin());
+
+      allow delete: if false;
+
+      // A member document is written only by its own uid, who must be a member once the write is done
+      // (so joining can add the uid to `members` and create the member document in one transaction).
+      match /members/{memberId} {
+        allow read: if isMember(code);
+        allow create, update: if signedIn() && request.auth.uid == memberId && isMemberAfter(code);
+        allow delete: if signedIn() && request.auth.uid == memberId;
+      }
+
+      // Weekly challenge counters: members only.
+      match /weeks/{weekId} {
+        allow read, write: if isMember(code);
+      }
+    }
+  }
+}
