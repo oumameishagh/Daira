@@ -81,6 +81,7 @@
     "goal_phone": "Phone-free",
     "phone_hint": "Outside study",
     "session_pattern": "Session pattern",
+    "default_session": "Default session length",
     "hours_short": "h",
     "minutes_short": "min",
     "decrease": "Less",

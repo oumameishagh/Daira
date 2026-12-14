@@ -81,6 +81,7 @@
     "goal_phone": "Sans téléphone",
     "phone_hint": "Hors étude",
     "session_pattern": "Rythme des sessions",
+    "default_session": "Durée de session par défaut",
     "hours_short": "h",
     "minutes_short": "min",
     "decrease": "Moins",

@@ -41,8 +41,11 @@ function jsonSection() {
   };
 }
 
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
 export default defineConfig({
   plugins: [jsonSection(), react()],
+  define: { __APP_VERSION__: JSON.stringify(version) }, // shown in the Settings footer
   build: {
     target: 'es2020',
     rolldownOptions: {

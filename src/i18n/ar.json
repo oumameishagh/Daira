@@ -81,6 +81,7 @@
     "goal_phone": "بلا هاتف",
     "phone_hint": "خارج الدراسة",
     "session_pattern": "نمط الجلسة",
+    "default_session": "مدة الجلسة الافتراضية",
     "hours_short": "س",
     "minutes_short": "د",
     "decrease": "أقل",

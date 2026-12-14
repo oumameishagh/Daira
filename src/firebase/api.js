@@ -1,6 +1,8 @@
 /* Reads and writes for Daira's data model. The rules themselves live in src/lib/score.js (pure);
    this file only moves data between Firestore and those functions. */
-import { collection, doc, documentId, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, where } from 'firebase/firestore';
+import {
+  arrayRemove, collection, doc, documentId, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, where, writeBatch,
+} from 'firebase/firestore';
 import { fb } from './init.js';
 import { addDays, dayKey } from '../lib/time.js';
 import { DEFAULT_GOALS, scoreUpdate } from '../lib/score.js';
@@ -28,6 +30,11 @@ export async function getProfile(uid) {
 export async function saveGoals(uid, goals) {
   await settled(setDoc(userRef(uid), { goals }, { merge: true }));
   recomputeScores(uid, { goals }).catch(() => { /* recomputed again after the next session or check-in */ });
+}
+
+/* Merge fields into users/{uid}: the language, the goals with a new session pattern... */
+export function saveProfile(uid, fields) {
+  return settled(setDoc(userRef(uid), fields, { merge: true }));
 }
 
 /* users/{uid} = { name, lang, createdAt }. Merged, so signing in again on the same device keeps the goals. */
@@ -120,6 +127,47 @@ export async function joinCircle(uid, code, memberName) {
   });
   try {
     await online(attempt);
+  } catch (e) {
+    throw e instanceof CircleError ? e : new CircleError('net_err');
+  }
+}
+
+/* A new name, on the profile and on the member document of every circle, so friends see the new initial. */
+export async function saveName(uid, name) {
+  const { db } = fb();
+  await saveProfile(uid, { name });
+  const circles = await getDocs(query(collection(db, 'circles'), where('members', 'array-contains', uid)));
+  if (circles.empty) return;
+  const batch = writeBatch(db);
+  circles.forEach((c) => batch.set(memberRef(c.id, uid), { name }, { merge: true }));
+  await settled(batch.commit());
+}
+
+/* ---------- Delete my data ---------- */
+
+/* Everything stored about the user, in the order the rules allow: leave every circle (uid out of `members`,
+   member document deleted), then the days, the records and the profile. Safe to run again after a failure.
+   The account itself and this device's data are the caller's last steps (forgetDevice, clearAll). */
+export async function deleteUserData(uid) {
+  const { db } = fb();
+  const work = async () => {
+    const circles = await getDocs(query(collection(db, 'circles'), where('members', 'array-contains', uid)));
+    for (const c of circles.docs) {
+      const batch = writeBatch(db);
+      batch.update(c.ref, { members: arrayRemove(uid) });
+      batch.delete(memberRef(c.id, uid));
+      await batch.commit();
+    }
+    const days = await getDocs(collection(db, 'users', uid, 'days'));
+    const refs = [...days.docs.map((d) => d.ref), recordsRef(uid), userRef(uid)];
+    for (let i = 0; i < refs.length; i += 400) { // a batch holds at most 500 writes
+      const batch = writeBatch(db);
+      refs.slice(i, i + 400).forEach((r) => batch.delete(r));
+      await batch.commit();
+    }
+  };
+  try {
+    await online(work(), 20000);
   } catch (e) {
     throw e instanceof CircleError ? e : new CircleError('net_err');
   }

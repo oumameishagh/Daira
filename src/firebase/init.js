@@ -2,12 +2,14 @@
    config is present (project "demo-daira": no real project, no billing). The emulators are reached at the
    page's own hostname, so a phone on the same Wi-Fi that opens http://<laptop-ip>:5173 works too. */
 import { initializeApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth, onAuthStateChanged, signInAnonymously } from 'firebase/auth';
+import { connectAuthEmulator, deleteUser, getAuth, onAuthStateChanged, signInAnonymously, signOut } from 'firebase/auth';
 import {
+  clearIndexedDbPersistence,
   connectFirestoreEmulator,
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  terminate,
 } from 'firebase/firestore';
 
 const env = import.meta.env;
@@ -56,4 +58,22 @@ export async function ensureSignedIn() {
   if (current) return current;
   const cred = await signInAnonymously(auth);
   return cred.user;
+}
+
+/* "Delete my data", last steps: the anonymous account, then the copy of Firestore kept on this device.
+   An account that cannot be deleted (Firebase may ask for a recent sign-in, impossible for an anonymous
+   one) is signed out instead: its data is already gone. */
+export async function forgetDevice() {
+  if (!instance) return;
+  const { auth, db } = instance;
+  instance = null;
+  try {
+    if (auth.currentUser) await deleteUser(auth.currentUser);
+  } catch {
+    await signOut(auth).catch(() => {});
+  }
+  try {
+    await terminate(db);
+    await clearIndexedDbPersistence(db);
+  } catch { /* another Daira tab still uses the cache, so it cannot be cleared now; the server copy is gone */ }
 }
