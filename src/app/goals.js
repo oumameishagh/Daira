@@ -20,7 +20,8 @@ export function patternOf(value) {
 }
 
 /* Goals read from Firestore, with anything missing or out of range replaced by the default. */
-export function cleanGoals(g = {}) {
+export function cleanGoals(g) {
+  g = g || {}; // null while a profile is still loading
   const out = { ...DEFAULT_GOALS };
   for (const goal of GOALS) {
     const v = g[goal.field];

@@ -1,0 +1,69 @@
+/* Small hooks shared by the app pages: live Firestore reads, visibility on screen, and a ticking clock. */
+import { useEffect, useRef, useState } from 'react';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { fb } from '../firebase/init.js';
+
+/* Live data of one document: { data, ready, error }. `path` is an array like ['users', uid], or null to
+   pause listening (the last data stays). */
+export function useDocData(path) {
+  const key = path ? path.join('/') : null;
+  const [state, setState] = useState({ data: null, ready: !key, error: null });
+  useEffect(() => {
+    if (!key) { setState((s) => ({ ...s, ready: true })); return undefined; } // paused: keep the last data
+    setState((s) => ({ ...s, ready: false }));
+    return onSnapshot(
+      doc(fb().db, key),
+      (snap) => setState({ data: snap.exists() ? snap.data() : null, ready: true, error: null }),
+      (error) => setState({ data: null, ready: true, error }),
+    );
+  }, [key]);
+  return state;
+}
+
+/* Live documents of a collection, optionally filtered by one where() clause:
+   useCollection(['circles'], ['members', 'array-contains', uid]) → { docs: [{ id, ...data }], ready, error }. */
+export function useCollection(path, filter) {
+  const key = path ? path.join('/') + (filter ? '?' + filter.join(' ') : '') : null;
+  const [state, setState] = useState({ docs: [], ready: !key, error: null });
+  useEffect(() => {
+    if (!key) { setState((s) => ({ ...s, ready: true })); return undefined; } // paused: keep the last docs
+    const col = collection(fb().db, path.join('/'));
+    const q = filter ? query(col, where(...filter)) : col;
+    return onSnapshot(
+      q,
+      (snap) => setState({ docs: snap.docs.map((d) => ({ id: d.id, ...d.data() })), ready: true, error: null }),
+      (error) => setState({ docs: [], ready: true, error }),
+    );
+  }, [key]); // the key encodes both path and filter
+  return state;
+}
+
+/* True while the element is on screen (or close to it): live listeners only for what is in view. */
+export function useInView(rootMargin = '120px') {
+  const ref = useRef(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { setInView(true); return undefined; }
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { rootMargin });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [rootMargin]);
+  return [ref, inView];
+}
+
+/* The current time, refreshed every `ms` (the greeting switches at 18:00 without a reload). */
+export function useNow(ms = 60000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+  return now;
+}
+
+/* First letter of a name, for avatars and member clusters (works for Arabic and accented names). */
+export function initialOf(name) {
+  const first = Array.from(String(name || '').trim())[0] || '·';
+  return first.toLocaleUpperCase();
+}

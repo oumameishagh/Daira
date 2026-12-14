@@ -50,3 +50,43 @@
 .goal-control { margin-inline-start: auto; }
 .goal-control .dr-seg-opt { padding-inline: var(--space-4); }
 .goal-control .dr-stepper-value { min-inline-size: 5ch; }
+
+/* Shared app pieces */
+.card-link { display: block; text-decoration: none; color: var(--ink); }
+.card-title { font-size: 18px; font-weight: 600; line-height: 1.4; }
+.section-title { font-size: 18px; font-weight: 600; line-height: 1.4; }
+.card-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.center-block { display: grid; place-items: center; padding-block: var(--space-8); }
+.two-buttons { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.two-buttons .dr-btn { flex: 1 1 140px; padding-inline: var(--space-4); }
+
+/* Home /home */
+.home { display: flex; flex-direction: column; gap: var(--space-6); }
+.greeting-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.greeting { font: var(--text-greeting); }
+/* Wheel beside the text; on a narrow card the goal lines move under the wheel (container query). */
+.today-card { container-type: inline-size; }
+.today-body {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr;
+  grid-template-areas: "wheel ." "wheel score" "wheel lines" "wheel ."; column-gap: var(--space-3);
+}
+.today-body > .dr-wheel { grid-area: wheel; align-self: center; }
+.today-score { grid-area: score; font-family: var(--font-mono); font-size: 28px; line-height: 1.1; margin-block-end: var(--space-2); }
+.today-body > .dr-legend { grid-area: lines; }
+.today-card .dr-legend-item { gap: 6px; }
+.today-card .dr-legend-detail { font-size: 13px; white-space: nowrap; padding-inline-start: var(--space-2); }
+@container (max-width: 299px) {
+  .today-body { grid-template-rows: auto auto; grid-template-areas: "wheel score" "lines lines"; }
+  .today-score { margin: 0; align-self: center; }
+  .today-body > .dr-legend { margin-block-start: var(--space-3); }
+}
+.home-section { display: flex; flex-direction: column; gap: var(--space-4); }
+.circle-card { display: flex; flex-direction: column; gap: var(--space-3); }
+.circle-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.circle-card-head .card-title { overflow-wrap: anywhere; }
+.circle-card-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-block-size: 24px; }
+.member-dots { display: flex; }
+.member-dots .dr-avatar + .dr-avatar { margin-inline-start: -6px; }
+.member-dots .dr-avatar { background: var(--paper); }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center; padding-block: var(--space-6); }
+.empty-state .two-buttons { align-self: stretch; }
