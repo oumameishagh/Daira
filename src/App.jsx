@@ -6,7 +6,7 @@ import { navigate, useLinkInterception, useLocation } from './router.jsx';
 import { redirectFor, resolve } from './routes.js';
 import { getUser } from './lib/prefs.js';
 import { loadApp } from './app/load.js';
-import { Loader } from './ui/dots.jsx';
+import { Loader } from './ui/Loader.jsx';
 import Landing from './landing/Landing.jsx';
 
 const AppRoot = lazy(loadApp);

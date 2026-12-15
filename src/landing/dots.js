@@ -5,10 +5,11 @@
    A scene (scenes.js) says where every dot should be: `enter(f)` gives each dot its place in the shape (dots
    and places both sorted by angle, see assignByAngle), and `update(f, t, dt)` writes this frame's targets
    (f.tx, f.ty), colour targets (f.tr, f.tg, f.tb, f.ta), lit flags (f.tl) and the field's k, jitter and
-   pointer repel; an optional `leave()` is called when the scene is replaced. This module moves the dots there, and handles what every scene shares: the per-dot delay
-   and the stronger spring of a scene change, the pointer, the frame budget, resizing. Scenes may also read
-   f.pointer (moved: the time of the last real movement, in ms like f.now) and keep their own results in
-   f.state, which the page reads in onFrame. */
+   pointer repel; an optional `leave()` is called when the scene is replaced. This module moves the dots
+   there, and handles what every scene shares: the per-dot delay and the stronger spring of a scene change,
+   the pointer, the frame budget, resizing. Scenes may also read f.pointer (moved: the time of the last real
+   movement, in ms like f.now) and keep their own results in f.state, which the page reads in onFrame. */
+import { GL_ATTRS } from './motion.js';
 
 const TAU = Math.PI * 2;
 const STRIDE = 7; // x, y, size, r, g, b, a
@@ -100,8 +101,7 @@ for (let i = 0; i < 256; i++) { const a = Math.random() * TAU; JX[i] = Math.cos(
    onAnchors(anchors) each frame a scene has anchors (points DOM labels follow), onDowngrade(n) when the frame
    budget halves the dots. */
 export function createField(canvas, { count, state = {}, onFrame, onAnchors, onDowngrade } = {}) {
-  const attrs = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true };
-  let gl = canvas.getContext('webgl2', attrs);
+  let gl = canvas.getContext('webgl2', GL_ATTRS); // the page may have asked for it already (motion.js)
   if (!gl) return null;
 
   const max = count, total = max + SPARE;

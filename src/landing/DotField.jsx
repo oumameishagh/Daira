@@ -3,8 +3,10 @@
    `scene` names a scene in scenes.js; `state` is an object shared with the scenes (they read scroll progress
    from it and write scene 1's stillness to it); onFrame(field) after every frame, for DOM that follows the
    field; onUnsupported() when there is no WebGL2 (or the chunk cannot load): the page then shows its static
-   shapes. */
+   shapes. The WebGL2 context is asked for before the chunk is downloaded, so a browser that cannot draw
+   never loads the engine. */
 import { useEffect, useRef } from 'react';
+import { GL_ATTRS } from './motion.js';
 
 export default function DotField({ scene = 'chaos', state, onFrame, onAnchors, onUnsupported, onDowngrade }) {
   const canvasRef = useRef(null);
@@ -17,6 +19,9 @@ export default function DotField({ scene = 'chaos', state, onFrame, onAnchors, o
     let alive = true, engine = null, timer = 0;
     const fail = () => { if (alive && latest.current.onUnsupported) latest.current.onUnsupported(); };
     function load() {
+      let gl = null;
+      try { gl = canvasRef.current && canvasRef.current.getContext('webgl2', GL_ATTRS); } catch { gl = null; }
+      if (!gl) { fail(); return; }
       import('./field.js').then((m) => {
         if (!alive || !canvasRef.current) return;
         const c = navigator.connection;

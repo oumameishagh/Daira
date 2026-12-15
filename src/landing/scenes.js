@@ -3,9 +3,12 @@
    Shape places are kept as parameters (angle, radial offset…), so a shape can breathe or move every frame
    for the cost of a little arithmetic. */
 import { COLORS, SPARE, assignByAngle, gauss } from './dots.js';
-import { ARCS } from './story.js';
+import {
+  AICHA, ARC_GAP, ARCS, BEST_GROWTH, BEST_R, SUKUN_SHARE, WHEEL_R, WORD,
+  aichaAnchor, arcSpans, friendsRings, isMobile, stageOf, weekCount, wheelAnchors, wordBox,
+} from './story.js';
 
-export { ARCS };
+export { AICHA, ARCS, WORD, arcSpans, isMobile, weekCount };
 
 const TAU = Math.PI * 2;
 
@@ -14,25 +17,8 @@ const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
 const easeCalm = (x) => 1 - Math.pow(1 - x, 5); // --ease-calm, cubic-bezier(0.22, 1, 0.36, 1)
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
-/* The page's mobile layout (brief §7): 700 px and below, and portrait tablets up to 1023 px, where text
-   beside the shape would not fit. landing.css uses the same rule. */
-export const isMobile = (w, h) => w <= 700 || (w <= 1023 && h >= w);
-
-/* Where shapes sit and how big they are (brief §7): centre at 58% / 50% (42% in RTL); on mobile 50% / 38%.
-   m = min(vw, vh); the base radius is 0.30 m, 0.36 m on mobile. Scenes 2 to 4 give their sizes in m
-   (0.09 m, 0.2 m…) for desktop; u scales them like the base radius: u = m, or 1.2 m on mobile. */
-export function stage(f) {
-  const mobile = isMobile(f.w, f.h);
-  const m = Math.min(f.w, f.h);
-  return {
-    cx: f.w * (mobile ? 0.5 : f.rtl ? 0.42 : 0.58),
-    cy: f.h * (mobile ? 0.38 : 0.5),
-    m,
-    base: m * (mobile ? 0.36 : 0.3),
-    u: m * (mobile ? 1.2 : 1),
-    mobile,
-  };
-}
+/* Where shapes sit and how big they are: see stageOf in story.js (the static shapes use it too). */
+export const stage = (f) => stageOf(f.w, f.h, f.rtl);
 
 /* A point at angle a (from 12 o'clock) and radius R: clockwise in LTR, counter-clockwise in RTL. */
 export function polar(f, cx, cy, a, R, out, i) {
@@ -178,7 +164,7 @@ export function hero() {
         (suk[i] ? sukIdx : ringIdx).push(i);
       }
       assign(f, ringIdx, base, cx, cy);
-      assign(f, sukIdx, 0.045 * m, cx, cy);
+      assign(f, sukIdx, SUKUN_SHARE * m, cx, cy);
       if (!rg) { rg = new Float32Array(SPARE); for (let j = 0; j < SPARE; j++) rg[j] = gauss() * 1.5; }
       hideSpare(f);
     },
@@ -204,7 +190,7 @@ export function hero() {
 
       W.step(f, dt);
       const { cx, cy, base, m } = stage(f);
-      const e = easeInOutCubic(still), sigma = 6 * (1 - 0.7 * still), sukR = 0.045 * m;
+      const e = easeInOutCubic(still), sigma = 6 * (1 - 0.7 * still), sukR = SUKUN_SHARE * m;
       const dir = f.rtl ? -1 : 1, fillA = fill * TAU, gx = W.x, gy = W.y;
       const { ink, teal } = COLORS;
       for (let i = 0; i < f.n; i++) {
@@ -257,21 +243,16 @@ function calm(f, k = 0.03) {
 }
 
 /* Scene 2, four friends. Four teal rings (0.09 m) on a 0.2 m circle, from 12 o'clock, each with a quarter
-   of the dots; the shared timer: 4% of the dots on a thin wood ring (0.32 m) at 50%. Ring 3 is Aicha: at
-   progress 0.55 she turns grey and drifts out by 0.12 m over 0.6 s; at 0.85 she comes back with one soft
-   pulse (radius × 1.15 → 1 over 0.5 s) and turns teal. Her label: "left" from 0.55, "back" from 0.85. */
-export const AICHA = 2;
+   of the dots; the shared timer: 4% of the dots on a thin wood ring (0.32 m) at 50% (friendsRings in
+   story.js). Ring 3 is Aicha: at progress 0.55 she turns grey and drifts out by 0.12 m over 0.6 s; at 0.85
+   she comes back with one soft pulse (radius × 1.15 → 1 over 0.5 s) and turns teal. Her label: "left" from
+   0.55, "back" from 0.85. */
 export function friends() {
   let grp, sn, cs, off;
   let first = true, away = false, d = 0, dFrom = 0, dAt = -1, pulseAt = -1;
   const geo = (f, drift = 0, pulse = 1) => {
-    const { cx, cy, u } = stage(f), dir = f.rtl ? -1 : 1, rings = [];
-    for (let k = 0; k < 4; k++) {
-      const A = (k * TAU) / 4, R = 0.2 * u + (k === AICHA ? drift * 0.12 * u : 0);
-      rings.push({ x: cx + dir * Math.sin(A) * R, y: cy - Math.cos(A) * R, r: 0.09 * u * (k === AICHA ? pulse : 1), ox: dir * Math.sin(A), oy: -Math.cos(A) });
-    }
-    rings.push({ x: cx, y: cy, r: 0.32 * u }); // the shared timer
-    return { cx, cy, rings };
+    const st = stage(f);
+    return { cx: st.cx, cy: st.cy, rings: friendsRings(st, f.rtl, drift, pulse) };
   };
   return {
     name: 'friends',
@@ -314,9 +295,8 @@ export function friends() {
         else { setColor(f, i, teal); f.tl[i] = 1; }
       }
       calm(f);
-      const a = rings[AICHA], gap = a.r + 14;
       const state = p >= 0.85 ? 'back' : p >= 0.55 ? 'left' : '';
-      f.anchors = { labels: [{ id: 's2', x: a.x + a.ox * gap, y: a.y + a.oy * gap, ux: a.ox, uy: a.oy, on: !!state, state }] };
+      f.anchors = { labels: [{ id: 's2', ...aichaAnchor(rings), on: !!state, state }] };
     },
     aicha: () => ({ away, d }),
   };
@@ -325,21 +305,15 @@ export function friends() {
 /* Scene 3, the balance wheel. One ring (0.28 m, σ 10 px) in four arcs with 3° gaps, from 12 o'clock:
    Study 35% teal, Breaks 15% amber, Sleep 35% violet, Phone-free 15% rose. The arcs draw in one after the
    other as progress goes 0 → 0.6 (undrawn places wait in faint ink); each label shows once its arc is half
-   drawn, just outside the arc's middle. */
-const GAP = (3 * Math.PI) / 180;
-export function arcSpans() {
-  const free = TAU - ARCS.length * GAP;
-  let a = GAP / 2;
-  return ARCS.map((arc) => { const from = a, to = a + arc.share * free; a = to + GAP; return { ...arc, from, to, mid: (from + to) / 2 }; });
-}
+   drawn, just outside the arc's middle (wheelAnchors in story.js). */
 export function wheel() {
   let ang, arcOf, off;
   const spans = arcSpans();
   return {
     name: 'wheel',
     enter(f) {
-      const n = f.n, { cx, cy, u } = stage(f), R = 0.28 * u;
-      const free = TAU - ARCS.length * GAP;
+      const n = f.n, { cx, cy, u } = stage(f), R = WHEEL_R * u;
+      const free = TAU - ARCS.length * ARC_GAP;
       const sa = new Float32Array(n), sk = new Uint8Array(n), so = new Float32Array(n);
       for (let j = 0; j < n; j++) {
         let s = ((j + 0.5) / n) * free, k = 0; // walk the arcs, skipping the gaps
@@ -353,7 +327,7 @@ export function wheel() {
     },
     update(f) {
       const p = f.state.progress || 0, sweep = clamp01(p / 0.6) * TAU;
-      const { cx, cy, u } = stage(f), R = 0.28 * u, out = { x: f.tx, y: f.ty }, dir = f.rtl ? -1 : 1;
+      const st = stage(f), { cx, cy, u } = st, R = WHEEL_R * u, out = { x: f.tx, y: f.ty };
       for (let i = 0; i < f.n; i++) {
         polar(f, cx, cy, ang[i], R + off[i], out, i);
         const drawn = ang[i] <= sweep;
@@ -361,13 +335,7 @@ export function wheel() {
         else { setColor(f, i, COLORS.ink, 0.2); f.tl[i] = 0; }
       }
       calm(f);
-      const gap = R + 34; // outside the band (3.4 σ)
-      f.anchors = {
-        labels: spans.map((s, k) => {
-          const ux = dir * Math.sin(s.mid), uy = -Math.cos(s.mid);
-          return { id: 's3-' + k, x: cx + ux * gap, y: cy + uy * gap, ux, uy, on: sweep >= s.mid };
-        }),
-      };
+      f.anchors = { labels: wheelAnchors(st, f.rtl).map((L) => ({ ...L, on: sweep >= L.mid })) };
     },
     angleOfDot: (i) => ang[i],
     arcOfDot: (i) => arcOf[i],
@@ -388,7 +356,7 @@ export function best() {
         const o = j >= nIn ? 1 : 0, k = o ? j - nIn : j, nk = o ? n - nIn : nIn;
         sg[j] = o; sa[j] = ((k + 0.5) / nk) * TAU; so[j] = gauss() * 3;
       }
-      const R0 = 0.2 * u, R1 = R0 + 0.1 * u * clamp01((f.state.progress || 0) / 0.7);
+      const R0 = BEST_R * u, R1 = R0 + BEST_GROWTH * u * clamp01((f.state.progress || 0) / 0.7);
       const slotOf = assignPlaces(f, (q, P) => polar(f, cx, cy, sa[q], (sg[q] ? R1 : R0) + so[q], P, q), cx, cy);
       outer = new Uint8Array(n); sn = new Float32Array(n); cs = new Float32Array(n); off = new Float32Array(n);
       for (let i = 0; i < n; i++) { const q = slotOf[i]; outer[i] = sg[q]; sn[i] = Math.sin(sa[q]); cs[i] = Math.cos(sa[q]); off[i] = so[q]; }
@@ -396,7 +364,7 @@ export function best() {
     },
     update(f) {
       const x = clamp01((f.state.progress || 0) / 0.7);
-      const { cx, cy, u } = stage(f), R0 = 0.2 * u, R1 = R0 + 0.1 * u * x, dir = f.rtl ? -1 : 1;
+      const { cx, cy, u } = stage(f), R0 = BEST_R * u, R1 = R0 + BEST_GROWTH * u * x, dir = f.rtl ? -1 : 1;
       for (let i = 0; i < f.n; i++) {
         const rr = (outer[i] ? R1 : R0) + off[i];
         f.tx[i] = cx + dir * sn[i] * rr;
@@ -409,14 +377,11 @@ export function best() {
     isOuter: (i) => outer[i] === 1,
   };
 }
-/* This week's number at growth x (0…1): 19 → 22. */
-export const weekCount = (x) => 19 + Math.floor(3 * clamp01(x) + 1e-9);
 
 /* Scene 5, from the lawh to the phone. «دائرة» rasterised in Reem Kufi 600 (width min(0.7 vw, 900 px),
    and on desktop no wider than the space beside the text, f.state.free) gives exactly N ink places. At
    progress 0.6 every dot collapses into the sukūn: a ring of 18 px centred 28 px before the inline-start
    edge of the "Open Daira" button (f.state.cta, which the page keeps up to date as it scrolls). */
-export const WORD = 'دائرة';
 const KUFI = '"Reem Kufi"';
 const kufiReady = () => {
   try { for (const face of document.fonts) if (face.family.replace(/"/g, '') === 'Reem Kufi' && face.status === 'loaded') return true; } catch { /* no FontFaceSet */ }
@@ -469,11 +434,7 @@ export function pickN(px, py, n) {
 export const SUKUN_R = 18, SUKUN_GAP = 28;
 export function word() {
   let wx = null, wy = null, sukA = null, collapsed = false, withKufi = false, alive = true;
-  const centre = (f) => {
-    const st = stage(f), fr = f.state.free;
-    if (!st.mobile && fr && fr.x1 > fr.x0) return { x: (fr.x0 + fr.x1) / 2, y: st.cy, width: Math.min(0.7 * f.w, 900, fr.x1 - fr.x0) };
-    return { x: st.cx, y: st.cy, width: Math.min(0.7 * f.w, 900) };
-  };
+  const centre = (f) => wordBox(stage(f), f.w, f.state.free);
   const sukun = (f) => {
     const c = f.state.cta;
     if (c) return { x: c[0], y: c[1] };

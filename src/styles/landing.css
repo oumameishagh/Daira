@@ -1,6 +1,6 @@
 /* The landing (brief §5, §7). Every rule uses logical properties, so the page mirrors in Arabic.
    The mobile layout covers 700 px and below and portrait tablets up to 1023 px: the same rule as isMobile()
-   in landing/scenes.js, which puts the shapes at 50% / 38% there. */
+   in landing/story.js, which puts the shapes at 50% / 38% there. */
 
 /* The dot field: fixed behind everything, never in the way of a click, a selection or a scroll. */
 .dots-canvas { position: fixed; inset: 0; z-index: 0; display: block; inline-size: 100%; block-size: 100%; pointer-events: none; }
@@ -80,7 +80,8 @@
 .still-counter.is-done { color: var(--primary); border-color: var(--teal); }
 .hero-hint {
   position: absolute; inset-block-end: var(--space-7); inset-inline: var(--space-5); text-align: center;
-  font: var(--text-hint); text-transform: uppercase; letter-spacing: 0.12em; opacity: 0.55;
+  font: var(--text-hint); text-transform: uppercase; letter-spacing: 0.12em;
+  color: var(--muted); /* §7 asks for opacity 0.55 (3.4:1); --muted keeps it quiet at 5.2:1 (§26: text ≥ 4.5:1) */
 }
 .hero-hint:lang(ar) { letter-spacing: 0; }
 
@@ -125,12 +126,35 @@
   to { box-shadow: 0 0 0 8px rgba(0, 137, 123, 0); }
 }
 
+/* ---------- static mode (brief §26): each scene's final shape as an SVG, no canvas ----------
+   The SVG covers the frame at the frame's own size in px (left: 0, like the coordinates), behind the text.
+   A band of dots is a dotted stroke: zero-length dashes with round caps. */
+.static-shape { position: absolute; left: 0; inset-block-start: 0; z-index: -1; pointer-events: none; overflow: visible; }
+.static-shape :is(circle, path) { fill: none; stroke-linecap: round; }
+.static-shape .st-ink { stroke: var(--ink); }
+.static-shape .st-teal { stroke: var(--teal); }
+.static-shape .st-grey { stroke: var(--grey); }
+.static-shape .st-wood { stroke: var(--wood); }
+.static-shape .st-amber { stroke: var(--amber); }
+.static-shape .st-violet { stroke: var(--violet); }
+.static-shape .st-rose { stroke: var(--rose); }
+.static-shape .st-ink-dot { fill: var(--ink); stroke: none; }
+.static-shape .st-word { font-family: "Reem Kufi", "IBM Plex Sans Arabic", sans-serif; font-weight: 600; }
+/* The labels sit in their frame, already there. */
+.landing.is-static .dot-label { position: absolute; will-change: auto; transition: none; }
+.landing.is-static .hero-complete { transition: none; }
+
 /* ---------- footer ---------- */
 .landing-footer {
   padding: var(--space-8) var(--space-5) calc(var(--space-8) + env(safe-area-inset-bottom));
   text-align: center; font-size: 14px; line-height: 1.6; color: var(--muted);
 }
 .landing-footer a { color: var(--primary); text-underline-offset: 3px; }
+/* "Pause motion": a small text button, 44 px tall for a finger. */
+.motion-toggle {
+  min-block-size: 44px; padding-inline: var(--space-2); border: 0; border-radius: 8px; background: none; cursor: pointer;
+  font: inherit; color: var(--primary); text-decoration: underline; text-underline-offset: 3px;
+}
 
 /* ---------- mobile: shapes at 50% / 38%, text at the bottom ---------- */
 @media (max-width: 700px), (max-width: 1023px) and (orientation: portrait) {

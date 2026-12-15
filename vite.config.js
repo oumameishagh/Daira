@@ -48,6 +48,7 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) }, // shown in the Settings footer
   build: {
     target: 'es2020',
+    manifest: true, // dist/.vite/manifest.json: what `npm run budget` counts (not deployed: firebase.json ignores dot folders)
     rolldownOptions: {
       output: {
         codeSplitting: {

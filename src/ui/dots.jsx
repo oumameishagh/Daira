@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { clamp01, cx, dotRadius, motionPaused, ringPoint, seed, useDir } from './helpers.js';
 import { Icon } from './Icon.jsx';
 
+// Loader lives in its own module: the app shell shows it while the app chunk loads.
+export { Loader } from './Loader.jsx';
+
 /* 24 dots around an initial, coloured by status. Pulses once when it comes back from `left`. */
 export function MemberCluster({ initial, status = 'focus', size = 44, label, className }) {
   const n = 24;
@@ -143,23 +146,6 @@ export function StreakDots({ days = [], labels = [], label, className }) {
         );
       })}
     </ol>
-  );
-}
-
-/* 60 dots slowly turning: Daira's only loading indicator. */
-export function Loader({ size = 48, label, className }) {
-  const n = 60, c = size / 2, R = c - 2.5;
-  const rad = dotRadius(R, n, 0.42, 0.7, 1.6);
-  const circles = [];
-  for (let i = 0; i < n; i++) {
-    const pt = ringPoint(c, c, R, i / n, 'ltr');
-    circles.push(<circle key={i} cx={pt[0].toFixed(2)} cy={pt[1].toFixed(2)} r={rad.toFixed(2)} opacity={(0.12 + 0.88 * Math.pow(i / (n - 1), 1.6)).toFixed(3)} />);
-  }
-  return (
-    <span className={cx('dr-loader', className)} role="status" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true"><g className="dr-loader-dots">{circles}</g></svg>
-      <span className="dr-sr">{label || 'Loading'}</span>
-    </span>
   );
 }
 

@@ -78,7 +78,8 @@ describe('scenes', () => {
     s.update(f, 0, 1 / 60);
     const { cx, cy, base } = stage(f);
     let far = 0;
-    for (let i = 0; i < f.n; i++) if (Math.abs(Math.hypot(f.tx[i] - cx, f.ty[i] - cy) - base) > 6 * 4.5) far++;
+    // σ 6 px: 6 σ out happens about once in 500 000 runs of 1000 dots (4.5 σ failed about one run in 150).
+    for (let i = 0; i < f.n; i++) if (Math.abs(Math.hypot(f.tx[i] - cx, f.ty[i] - cy) - base) > 6 * 6) far++;
     expect(far).toBe(0);
     expect(f.anchors.top[0]).toBeCloseTo(cx);
   });

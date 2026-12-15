@@ -1,7 +1,7 @@
 /* Surfaces, ported from Daira-Design-System/components/bundle.js, plus ToastHost and ConfirmSheet. */
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { cx } from './helpers.js';
-import { Button } from './controls.jsx';
+import { Button } from './Button.jsx';
 
 /* #FFFDF8 card, radius 16, hairline border, no shadow. Becomes a button when given onClick. */
 export function Card({ as, className, children, ...rest }) {
