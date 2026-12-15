@@ -1,11 +1,119 @@
-/* Landing styles (placeholder layout; the full layout arrives with issue #18). */
-.landing-header { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5); flex-wrap: wrap; }
-.landing-logo { font-weight: 600; font-size: 18px; color: var(--ink); text-decoration: none; margin-inline-end: auto; }
-.landing-logo span { font-weight: 400; font-size: 14px; color: var(--muted); }
-.landing main { padding: var(--space-8) var(--space-5); max-inline-size: 420px; display: grid; gap: var(--space-4); }
-.landing h1 { font-weight: 600; font-size: clamp(40px, 12vw, 56px); line-height: 1.05; letter-spacing: -0.02em; }
-.landing p { font-size: 18px; line-height: 1.6; color: var(--muted); }
+/* The landing (brief §5, §7). Every rule uses logical properties, so the page mirrors in Arabic.
+   The mobile layout covers 700 px and below and portrait tablets up to 1023 px: the same rule as isMobile()
+   in landing/scenes.js, which puts the shapes at 50% / 38% there. */
 
-/* The dot field (issue #17): fixed behind everything, never in the way of a click or a selection. */
+/* The dot field: fixed behind everything, never in the way of a click, a selection or a scroll. */
 .dots-canvas { position: fixed; inset: 0; z-index: 0; display: block; inline-size: 100%; block-size: 100%; pointer-events: none; }
-.landing-header, .landing main { position: relative; z-index: 1; }
+.landing { position: relative; }
+.landing main, .landing-footer { position: relative; z-index: 1; }
+
+/* ---------- header: logo, ع · FR · EN, Open Daira ---------- */
+.landing-header {
+  position: absolute; inset-block-start: 0; inset-inline: 0; z-index: 2;
+  block-size: var(--size-header); padding-inline: var(--space-8);
+  display: flex; align-items: center; gap: var(--space-4);
+}
+.landing-logo {
+  display: inline-flex; align-items: center; gap: var(--space-2); margin-inline-end: auto; min-inline-size: 0;
+  color: var(--ink); text-decoration: none; border-radius: 8px;
+}
+.landing-logo svg { flex: none; display: block; }
+.landing-logo .wm { font-weight: 600; font-size: 18px; line-height: 1; }
+.landing-logo .wm-ar { font-weight: 400; font-size: 14px; line-height: 1; color: var(--muted); }
+.lang-switch { display: flex; align-items: center; flex: none; }
+.lang-switch button {
+  min-inline-size: 36px; min-block-size: 44px; padding-inline: var(--space-2);
+  border: 0; border-radius: 8px; background: none; cursor: pointer;
+  font-size: 14px; font-weight: 500; line-height: 1; color: var(--muted);
+}
+.lang-switch button:hover { color: var(--ink); }
+.lang-switch button[aria-pressed="true"] {
+  color: var(--ink); font-weight: 600;
+  text-decoration: underline 2px var(--teal); text-underline-offset: 7px;
+}
+.lang-sep { color: var(--muted); opacity: 0.6; }
+.landing-header .dr-btn { flex: none; }
+
+/* ---------- scenes: one viewport each (2: 180 vh, 4: 140 vh), the text in a sticky frame ---------- */
+.scene { position: relative; block-size: 100vh; block-size: 100svh; }
+.scene-2 { block-size: 180vh; block-size: 180svh; }
+.scene-4 { block-size: 140vh; block-size: 140svh; }
+.scene-frame {
+  position: sticky; inset-block-start: 0; block-size: 100vh; block-size: 100svh;
+  display: flex; align-items: center; padding-inline-start: var(--space-16);
+}
+/* At most 420 px, and never into the shape: it starts at 58% of the width minus its radius (0.30 m, up to
+   0.32 m for scene 2's shared ring), with 24 px to spare. */
+.scene-text {
+  display: grid; gap: var(--space-4); align-content: center;
+  max-inline-size: min(var(--size-text-block), calc(58vw - 32vmin - 88px));
+}
+.landing h1 { font-weight: 600; font-size: clamp(44px, 6vw, 88px); line-height: 1.05; letter-spacing: -0.02em; }
+.landing h2 { font-weight: 600; font-size: clamp(30px, 3.6vw, 52px); line-height: 1.1; letter-spacing: -0.01em; }
+.landing h1:lang(ar), .landing h2:lang(ar) { letter-spacing: 0; } /* spacing breaks Arabic joins */
+.scene-text p { font-size: 18px; line-height: 1.6; color: var(--muted); }
+.scene-text .eyebrow {
+  font: var(--text-hint); font-weight: 500; text-transform: uppercase; letter-spacing: 0.12em; color: var(--primary);
+}
+.scene-text .eyebrow:lang(ar) { letter-spacing: 0; font-size: 14px; }
+.scene-cta { margin-block-start: var(--space-2); }
+
+/* ---------- scene 1: the reveal line, the counter, the hint ---------- */
+.scene-text .hero-complete {
+  color: var(--primary); font-weight: 500;
+  opacity: 0; transition: opacity var(--duration-reveal) var(--ease-calm);
+}
+.scene-text .hero-complete.is-in { opacity: 1; }
+/* The seconds in the circle, the label under it: "immobile" would not fit in the 48 px phone circle. */
+.still-counter {
+  position: absolute; inset-block-start: 96px; inset-inline-end: var(--space-8);
+  inline-size: 60px; block-size: 60px; border: 1px solid var(--ink-15); border-radius: var(--radius-round);
+  display: grid; place-items: center; color: var(--ink);
+  transition: color var(--duration-reveal) var(--ease-calm), border-color var(--duration-reveal) var(--ease-calm);
+}
+.still-counter bdi { font: var(--text-mono-sm); font-weight: 400; font-variant-numeric: tabular-nums; }
+.still-counter span {
+  position: absolute; inset-block-start: calc(100% + var(--space-1)); inset-inline: calc(-1 * var(--space-4)); /* within the 16 px margin */
+  text-align: center; white-space: nowrap; font: var(--text-mono-xs); color: var(--muted);
+}
+/* "The counter turns teal": the border in teal, the digits in primary (teal at 14 px would be 3.9:1). */
+.still-counter.is-done { color: var(--primary); border-color: var(--teal); }
+.hero-hint {
+  position: absolute; inset-block-end: var(--space-7); inset-inline: var(--space-5); text-align: center;
+  font: var(--text-hint); text-transform: uppercase; letter-spacing: 0.12em; opacity: 0.55;
+}
+.hero-hint:lang(ar) { letter-spacing: 0; }
+
+/* ---------- footer ---------- */
+.landing-footer {
+  padding: var(--space-8) var(--space-5) calc(var(--space-8) + env(safe-area-inset-bottom));
+  text-align: center; font-size: 14px; line-height: 1.6; color: var(--muted);
+}
+.landing-footer a { color: var(--primary); text-underline-offset: 3px; }
+
+/* ---------- mobile: shapes at 50% / 38%, text at the bottom ---------- */
+@media (max-width: 700px), (max-width: 1023px) and (orientation: portrait) {
+  .landing-header { block-size: 64px; padding-inline: var(--space-4); gap: var(--space-2); }
+  .scene-frame { align-items: flex-end; padding: 0 var(--space-5) var(--space-8); }
+  .scene-text { max-inline-size: var(--size-text-block); align-content: end; }
+  .landing h1 { font-size: clamp(40px, 12vw, 56px); }
+  .still-counter { inset-block-start: 84px; inset-inline-end: var(--space-4); inline-size: 48px; block-size: 48px; }
+  /* Scene 1 grows if a short phone cannot fit the ring, the hint and the text: the text always sits under
+     the ring (its bottom: 38% of the height plus 0.36 × min(vw, vh)). */
+  .scene-1 { block-size: auto; min-block-size: 100vh; min-block-size: 100svh; }
+  .scene-1 .scene-frame {
+    position: relative; block-size: auto; min-block-size: 100vh; min-block-size: 100svh;
+    flex-direction: column; align-items: stretch; justify-content: flex-end; gap: var(--space-6);
+    padding-block-start: calc(38vh + 36vmin + 20px); padding-block-start: calc(38svh + 36vmin + 20px);
+  }
+  .hero-hint { position: static; order: -1; margin-block-end: auto; }
+}
+/* Narrow phones: the Arabic wordmark, then the Latin one, give way to the switch and the button. */
+@media (max-width: 430px) {
+  .landing-logo .wm-ar { display: none; }
+  .lang-switch button { min-inline-size: 30px; padding-inline: 6px; }
+}
+@media (max-width: 359px) {
+  .landing-header { padding-inline: var(--space-3); }
+  .landing-logo .wm { display: none; }
+}

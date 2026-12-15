@@ -1,4 +1,5 @@
-/* Daira tokens, copied from Daira-Design-System/tokens.css (fonts come from Google Fonts, so no @font-face here). */
+/* Daira tokens, copied from Daira-Design-System/tokens.css (fonts come from Google Fonts, so no @font-face here).
+   One change: --font-mono falls back to IBM Plex Sans Arabic for Arabic text. */
 :root, [data-theme="paper"] {
   --paper: #f7f3ea; /* Page background, tab bar, the landing's WebGL clear colour. The ground everything sits on. */
   --ink: #1e2b3c; /* Text and resting dots on `paper` and `card` (12.9:1 and 14.1:1). Titles, body, initials, the landing's ink dots. */
@@ -67,7 +68,7 @@
   --dots-week-wheel: 400; /* Dots in the week wheel. */
   --dots-screen-max: 600; /* Ceiling for dots on any app screen. */
   --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans Arabic", ui-monospace, monospace; /* Plex Mono has no Arabic: Arabic words in mono places fall back to the sans, never to a system monospace that breaks their joins. */
   --font-kufi: "Reem Kufi", "IBM Plex Sans Arabic", sans-serif;
   --text-hero: 600 88px/1.05 var(--font-sans); /* Landing h1 on desktop: clamp(44px, 6vw, 88px). One per page. */
   --text-hero-mobile: 600 56px/1.05 var(--font-sans); /* Landing h1 at 700px and below: clamp(40px, 12vw, 56px). */

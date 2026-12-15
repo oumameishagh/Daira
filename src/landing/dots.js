@@ -6,7 +6,9 @@
    and places both sorted by angle, see assignByAngle), and `update(f, t, dt)` writes this frame's targets
    (f.tx, f.ty), colour targets (f.tr, f.tg, f.tb, f.ta), lit flags (f.tl) and the field's k, jitter and
    pointer repel. This module moves the dots there, and handles what every scene shares: the per-dot delay
-   and the stronger spring of a scene change, the pointer, the frame budget, resizing. */
+   and the stronger spring of a scene change, the pointer, the frame budget, resizing. Scenes may also read
+   f.pointer (moved: the time of the last real movement, in ms like f.now) and keep their own results in
+   f.state, which the page reads in onFrame. */
 
 const TAU = Math.PI * 2;
 const STRIDE = 7; // x, y, size, r, g, b, a
@@ -93,10 +95,11 @@ const JX = new Float32Array(256), JY = new Float32Array(256);
 for (let i = 0; i < 256; i++) { const a = Math.random() * TAU; JX[i] = Math.cos(a); JY[i] = Math.sin(a); }
 
 /* Start the field on `canvas` (fixed, filling the viewport). Returns null without WebGL2: the page then shows
-   its static shapes. Options: count (dots, see dotCount), state (an object scenes may read, e.g. scroll
-   progress), onAnchors(anchors) each frame (points DOM labels follow), onDowngrade(n) when the frame budget
-   halves the dots. */
-export function createField(canvas, { count, state = {}, onAnchors, onDowngrade } = {}) {
+   its static shapes. Options: count (dots, see dotCount), state (an object shared with the page: scenes read
+   it, e.g. scroll progress, and write to it, e.g. scene 1's stillness), onFrame(f) after every frame,
+   onAnchors(anchors) each frame a scene has anchors (points DOM labels follow), onDowngrade(n) when the frame
+   budget halves the dots. */
+export function createField(canvas, { count, state = {}, onFrame, onAnchors, onDowngrade } = {}) {
   const attrs = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true };
   let gl = canvas.getContext('webgl2', attrs);
   if (!gl) return null;
@@ -105,7 +108,7 @@ export function createField(canvas, { count, state = {}, onAnchors, onDowngrade 
   const F = (n = total) => new Float32Array(n);
   const f = {
     n: max, max, total, spareStart: max, spareOn: false, state,
-    w: 1, h: 1, dpr: 1, rtl: false, time: 0,
+    w: 1, h: 1, dpr: 1, rtl: false, time: 0, now: 0, // time: seconds since start; now: this frame's timestamp, ms
     x: F(), y: F(), vx: F(), vy: F(), // position and velocity, CSS px
     tx: F(), ty: F(), tr: F(), tg: F(), tb: F(), ta: F(), tl: new Uint8Array(total), // targets, written by the scene
     r: F(), r2: F(), // stable seeds
@@ -194,6 +197,8 @@ export function createField(canvas, { count, state = {}, onAnchors, onDowngrade 
   let lastEvent = 0;
   function onMove(e) {
     const now = performance.now();
+    // Chrome sends a pointermove when the page scrolls or changes under a resting mouse: that is not movement.
+    if (e.type === 'pointermove' && e.clientX === P.x && e.clientY === P.y) return;
     if (P.active && lastEvent) {
       const dt = Math.max(1, now - lastEvent) / 1000;
       const v = Math.hypot(e.clientX - P.x, e.clientY - P.y) / dt;
@@ -248,6 +253,7 @@ export function createField(canvas, { count, state = {}, onAnchors, onDowngrade 
     last = now;
     const dt = Math.min(raw, 0.033);
     f.time = (now - t0) / 1000;
+    f.now = now;
 
     // Frame budget: if 60 frames average over 22 ms, halve the dots, once (brief §1).
     if (raw < 0.25 && f.budget) {
@@ -272,6 +278,7 @@ export function createField(canvas, { count, state = {}, onAnchors, onDowngrade 
     simulate(dt);
     draw();
     if (onAnchors && f.anchors) onAnchors(f.anchors);
+    if (onFrame) onFrame(f);
   }
 
   function simulate(dt) {

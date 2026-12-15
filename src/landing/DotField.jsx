@@ -1,15 +1,17 @@
 /* The canvas behind the landing (brief §5): canvas#dots, fixed, aria-hidden. The engine and its scenes are
    a separate chunk (field.js), imported after the first paint, so the page's text is always there first.
-   `scene` names a scene in scenes.js; `state` is an object scenes may read every frame (scroll progress…);
-   onUnsupported() when there is no WebGL2 (or the chunk cannot load): the page then shows its static shapes. */
+   `scene` names a scene in scenes.js; `state` is an object shared with the scenes (they read scroll progress
+   from it and write scene 1's stillness to it); onFrame(field) after every frame, for DOM that follows the
+   field; onUnsupported() when there is no WebGL2 (or the chunk cannot load): the page then shows its static
+   shapes. */
 import { useEffect, useRef } from 'react';
 
-export default function DotField({ scene = 'chaos', state, onAnchors, onUnsupported, onDowngrade }) {
+export default function DotField({ scene = 'chaos', state, onFrame, onAnchors, onUnsupported, onDowngrade }) {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const modRef = useRef(null);
   const latest = useRef(null);
-  latest.current = { scene, onAnchors, onUnsupported, onDowngrade };
+  latest.current = { scene, onFrame, onAnchors, onUnsupported, onDowngrade };
 
   useEffect(() => {
     let alive = true, engine = null, timer = 0;
@@ -23,6 +25,7 @@ export default function DotField({ scene = 'chaos', state, onAnchors, onUnsuppor
           engine = m.createField(canvasRef.current, {
             count,
             state: state || {},
+            onFrame: (f) => { if (latest.current.onFrame) latest.current.onFrame(f); },
             onAnchors: (a) => { if (latest.current.onAnchors) latest.current.onAnchors(a); },
             onDowngrade: (n) => { if (latest.current.onDowngrade) latest.current.onDowngrade(n); },
           });

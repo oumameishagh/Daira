@@ -1,8 +1,7 @@
 /* How Daira works /how: the idea, and the three web features the app stands on (brief §22). */
 import { Button, Icon } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
-
-const SOURCE_URL = 'https://github.com/oumameishagh/Daira';
+import { SOURCE_URL } from '../../lib/links.js';
 
 /* Each point carries the colour it stands for in the app: live teal, out-of-the-circle grey,
    the wake lock in break amber (the screen stays on for the whole session), balance in the four goals. */
