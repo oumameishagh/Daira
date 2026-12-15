@@ -74,7 +74,8 @@
 .today-score { grid-area: score; font-family: var(--font-mono); font-size: 28px; line-height: 1.1; margin-block-end: var(--space-2); }
 .today-body > .dr-legend { grid-area: lines; }
 .today-card .dr-legend-item { gap: 6px; }
-.today-card .dr-legend-detail { font-size: 13px; white-space: nowrap; padding-inline-start: var(--space-2); }
+.today-card .dr-legend-detail { font-size: 13px; white-space: nowrap; }
+.today-card .dr-legend-label { margin-inline-end: var(--space-2); } /* not on the detail: a <bdi> may run LTR */
 @container (max-width: 299px) {
   .today-body { grid-template-rows: auto auto; grid-template-areas: "wheel score" "lines lines"; }
   .today-score { margin: 0; align-self: center; }
@@ -242,3 +243,27 @@
 .checkin-done { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center; }
 .checkin-score { font: var(--text-numeral); }
 .checkin-done-text { margin: 0; font: var(--text-body); }
+
+/* ---------- My week /week (issue #16) ---------- */
+.week { display: flex; flex-direction: column; gap: var(--space-5); }
+.week-sample { align-self: flex-start; }
+.week-head { display: flex; flex-direction: column; gap: var(--space-1); }
+.week-head .page-title, .week-head .page-sub { margin: 0; }
+.week-empty { padding-block: var(--space-4); }
+.week-wheel-card { container-type: inline-size; }
+.week-wheel { inline-size: 100%; justify-content: center; gap: var(--space-6); }
+.week-wheel .dr-legend { flex: 0 1 13em; gap: var(--space-2); }
+@container (max-width: 460px) {
+  .week-wheel { flex-direction: column; gap: var(--space-5); }
+  .week-wheel .dr-legend { flex: none; inline-size: 100%; max-inline-size: 17em; }
+}
+.week-score-card { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; overflow: visible; }
+.week-score { position: relative; display: grid; place-items: center; inline-size: 100%; block-size: 84px; }
+.week-score-value { position: relative; font: var(--text-score-xl); font-variant-numeric: tabular-nums; }
+.week-best { margin: 0; font-size: 15px; line-height: 1.4; color: var(--muted); }
+.week-best bdi { font-family: var(--font-mono); }
+.week-streak-card { display: flex; flex-direction: column; gap: var(--space-4); }
+.week-streak-card .card-title { margin: 0; }
+.week-section { display: flex; flex-direction: column; gap: var(--space-3); }
+.week-section .section-title { margin: 0; }
+.challenge-row .dr-progress-label { font-weight: 600; }

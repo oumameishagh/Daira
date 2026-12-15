@@ -38,6 +38,15 @@ export function setMotionPaused(paused) {
   else el.removeAttribute('data-motion');
 }
 
+/* The week whose new personal best already rippled on «My week»: the ripple plays once per week. */
+const RIPPLE = 'daira.ripple';
+export function rippledFor(weekId) {
+  return read(RIPPLE) === weekId;
+}
+export function setRippled(weekId) {
+  write(RIPPLE, weekId);
+}
+
 /* "Delete my data": forget everything this device remembers about the user. */
 export function clearAll() {
   write(USER, null);

@@ -120,3 +120,39 @@ export function scoreUpdate({ days, goals = DEFAULT_GOALS, records = {}, now = n
     records: updateRecords(records, { weekId, weekScore: score, currentStreak: current, streakStart: start }),
   };
 }
+
+/* A day with anything in it (a session's minutes or an evening answer), not just a stored score of 0. */
+export function hasData(day) {
+  if (!day) return false;
+  return num(day.studyMin) > 0 || num(day.breakMin) > 0 || typeof day.sleepH === 'number' || typeof day.phoneFreeH === 'number';
+}
+
+/* The streak as the records last saw it, if it still reaches today or yesterday; 0 once a day was missed.
+   (The records are recomputed whenever a score changes, but nothing recomputes them when a day passes.) */
+export function streakNow(records, today) {
+  const n = num(records && records.currentStreak);
+  const start = records && records.streakStart;
+  if (!n || typeof start !== 'string') return 0;
+  return addDays(start, n - 1) >= addDays(today, -1) ? n : 0;
+}
+
+/* Everything «My week» shows, from this week's days (keyed by day), the goals, the records and today's key.
+   Days after today are still to come: no dot for them, and the wheel averages only the days so far. */
+export function weekView({ days = {}, goals = DEFAULT_GOALS, records = {}, today }) {
+  const keys = weekKeys(today);
+  const soFar = keys.filter((k) => k <= today);
+  const weekId = isoWeekId(today);
+  const score = weekScore(days, keys, goals);
+  const best = previousBest(records, weekId);
+  return {
+    keys,
+    weekId,
+    score,
+    best,
+    newBest: best !== null && score > best,
+    averages: weekAverages(days, soFar, goals),
+    dayScores: keys.map((k) => (k > today ? null : scoreOf(days[k], goals))),
+    streak: streakNow(records, today),
+    empty: best === null && !soFar.some((k) => hasData(days[k])),
+  };
+}

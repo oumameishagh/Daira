@@ -37,6 +37,12 @@ export function fmtDate(lang, date, options) {
   return new Intl.DateTimeFormat(intlLocale(lang), options).format(date);
 }
 
+/* "December 14 – 20", «14–20 ديسمبر»: a span of dates, as the language writes it (Western digits). */
+export function fmtDateRange(lang, from, to, options) {
+  const f = new Intl.DateTimeFormat(intlLocale(lang), options);
+  return typeof f.formatRange === 'function' ? f.formatRange(from, to) : `${f.format(from)} – ${f.format(to)}`;
+}
+
 /* Seven narrow weekday labels, Monday first. */
 export function weekdayLabels(lang) {
   const monday = new Date(2026, 0, 5); // a Monday

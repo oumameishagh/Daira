@@ -178,7 +178,10 @@
 .dr-legend-item.is-breaks .dr-icon { color: var(--goal-breaks); }
 .dr-legend-item.is-sleep .dr-icon { color: var(--goal-sleep); }
 .dr-legend-item.is-phone-free .dr-icon { color: var(--goal-phone-free); }
-.dr-legend-detail { font-family: var(--font-mono); font-size: 14px; color: var(--muted); margin-inline-start: auto; padding-inline-start: var(--space-3); }
+/* The label takes the free space, so the detail sits at the inline end in both directions. (Not an auto
+   margin on the detail: a <bdi> holding "93%" is itself LTR, so its inline-start is the left even in RTL.) */
+.dr-legend-label { flex: 1 1 auto; min-inline-size: 0; }
+.dr-legend-detail { font-family: var(--font-mono); font-size: 14px; color: var(--muted); }
 
 .dr-streak { list-style: none; margin: 0; padding: 0; display: flex; justify-content: space-between; gap: var(--space-2); }
 .dr-streak-day { display: flex; flex-direction: column; align-items: center; gap: 6px; }
