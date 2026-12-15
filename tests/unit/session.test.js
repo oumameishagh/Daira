@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sessionState, toMillis } from '../../src/lib/session.js';
+import { sessionEnd, sessionState, splitSpan, toMillis } from '../../src/lib/session.js';
 import { memberStatus, studyingCount } from '../../src/app/presence.js';
 import { randomId } from '../../src/lib/code.js';
 
@@ -48,6 +48,34 @@ describe('sessionState', () => {
     expect(sessionState(q, T0 + 29000).phase).toBe('focus');
     expect(sessionState(q, T0 + 30000).phase).toBe('break');
     expect(sessionState(q, T0 + 45000).phase).toBe('idle');
+  });
+});
+
+describe('splitSpan and sessionEnd', () => {
+  const c = { startedAt: 1000000, focusMin: 50, breakMin: 10 };
+  const M = 60000;
+  it('ends after focus and break', () => {
+    expect(sessionEnd(c)).toBe(1000000 + 60 * M);
+    expect(sessionEnd({ ...c, startedAt: null })).toBe(null);
+  });
+  it('counts a stretch inside the focus as focus', () => {
+    expect(splitSpan(c, 1000000 + 5 * M, 1000000 + 7 * M)).toEqual({ focusMs: 2 * M, breakMs: 0 });
+  });
+  it('splits a stretch across the start of the break', () => {
+    expect(splitSpan(c, 1000000 + 49 * M, 1000000 + 52 * M)).toEqual({ focusMs: M, breakMs: 2 * M });
+  });
+  it('ignores time before the start and after the end', () => {
+    expect(splitSpan(c, 0, 1000000 + 120 * M)).toEqual({ focusMs: 50 * M, breakMs: 10 * M });
+    expect(splitSpan(c, 1000000 + 61 * M, 1000000 + 62 * M)).toEqual({ focusMs: 0, breakMs: 0 });
+    expect(splitSpan(c, 0, 999999)).toEqual({ focusMs: 0, breakMs: 0 });
+  });
+  it('counts nothing for an empty or reversed stretch, or before the start time is known', () => {
+    expect(splitSpan(c, 1000000 + M, 1000000 + M)).toEqual({ focusMs: 0, breakMs: 0 });
+    expect(splitSpan(c, 1000000 + 2 * M, 1000000 + M)).toEqual({ focusMs: 0, breakMs: 0 });
+    expect(splitSpan({ ...c, startedAt: null }, 0, 2e9)).toEqual({ focusMs: 0, breakMs: 0 });
+  });
+  it('works with the quick lengths (30 s / 15 s)', () => {
+    expect(splitSpan({ startedAt: 0, focusMin: 0.5, breakMin: 0.25 }, 0, 1e9)).toEqual({ focusMs: 30000, breakMs: 15000 });
   });
 });
 

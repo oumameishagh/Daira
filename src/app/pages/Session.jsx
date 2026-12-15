@@ -1,17 +1,23 @@
 /* Session /circle/:code/session (brief §19), full screen. The timer is worked out from the circle's
    startedAt at server time, never counted locally, so every phone shows the same time. Page Visibility
-   tells the others when someone leaves; the Screen Wake Lock keeps the screen on. */
+   tells the others when someone leaves; the Screen Wake Lock keeps the screen on. At the end the visible
+   minutes go to the day, a completed session counts once for the circle, and the summary opens here. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, ConfirmSheet, DotRing, Loader, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
-import { advancePhase, enterSession, heartbeat, markLeft, markStatus } from '../../firebase/api.js';
-import { clockMeasured, onClockChange } from '../../firebase/clock.js';
+import {
+  addSessionMinutes, advancePhase, countSession, enterSession, heartbeat, markLeft, markStatus,
+} from '../../firebase/api.js';
+import { clockMeasured, onClockChange, serverNow } from '../../firebase/clock.js';
 import { isCode } from '../../lib/code.js';
 import { getUser } from '../../lib/prefs.js';
-import { sessionState } from '../../lib/session.js';
+import { sessionEnd, sessionState, splitSpan } from '../../lib/session.js';
+import { dayKey, isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
 import { initialOf, useCollection, useDocData, useSessionNow, useWidth } from '../hooks.js';
 import { memberStatus } from '../presence.js';
+import { closeTally, hasOpenTally, readTally, saveTally } from '../tally.js';
+import SummarySheet from '../sheets/SummarySheet.jsx';
 
 const STATUS_WORD = { focus: 'focus', break: 'break', left: 'status_left', offline: 'status_offline', idle: 'status_idle' };
 
@@ -76,38 +82,85 @@ export default function Session({ params }) {
   const [stageRef, stageWidth] = useWidth(320);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const done = useRef(false);
+  const [summary, setSummary] = useState(null);
 
-  /* The session this page shows: the first one seen live. */
+  /* The session this page shows: the first one seen live, or the circle's last one if this page was in it
+     and reloaded after its end without handling it (its minutes are still to be added). */
+  const pending = !!(clockOk && c && !st.live && c.sessionId && hasOpenTally(c.sessionId));
   const [sid, setSid] = useState(null);
-  useEffect(() => { if (st.live && !sid) setSid(st.sessionId); }, [st.live, st.sessionId, sid]);
+  useEffect(() => {
+    if (sid) return;
+    if (st.live) setSid(st.sessionId);
+    else if (pending) setSid(c.sessionId);
+  }, [st.live, st.sessionId, sid, pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Nothing to show (not a member, or no session running once the clock is trusted): back to the circle. */
   useEffect(() => {
     if (!circle.ready || done.current) return;
-    if (!c || !isMember || (!sid && clockOk && !st.live)) navigate(`/circle/${code}`, { replace: true });
-  }, [circle.ready, c, isMember, sid, clockOk, st.live, code]);
+    if (!c || !isMember || (!sid && clockOk && !st.live && !pending)) navigate(`/circle/${code}`, { replace: true });
+  }, [circle.ready, c, isMember, sid, clockOk, st.live, pending, code]);
 
   /* Opened directly (not from the circle page): measure the clock before anything else. */
   useEffect(() => { if (isMember && !clockMeasured()) heartbeat(uid, code); }, [isMember, uid, code]);
 
-  /* In the session: status = phase, then follow the page's visibility; a heartbeat while visible. */
+  /* In the session: status = phase, then follow the page's visibility; a heartbeat while visible. The page
+     also counts its own visible time, split into focus and break by server time; the stretch itself is
+     measured with performance.now(), so a correction of the clock offset never adds or removes time. */
   const phaseRef = useRef(st.phase);
   phaseRef.current = st.phase;
+  const sessionCircle = useRef(null); // the circle as it was during this page's session
+  if (c && sid && c.sessionId === sid) sessionCircle.current = c;
+  // The week the session counts for: the week of its own end, so every phone picks the same one. Listened
+  // to from the start, so the summary's circle progress is there the moment it opens.
+  const weekId = sid ? isoWeekId(new Date(sessionEnd(sessionCircle.current) || Date.now())) : null;
+  const week = useDocData(weekId ? ['circles', code, 'weeks', weekId] : null);
+  const tallyRef = useRef(null);
+  const flushRef = useRef(() => {});
   useEffect(() => {
     if (!sid) return undefined;
-    const visible = document.visibilityState === 'visible';
-    enterSession(uid, code, { sessionId: sid, status: visible ? phaseRef.current : 'left', name: user.name });
+    const tally = { ...readTally(sid), closed: false }; // after a reload, or back in after ending early
+    tallyRef.current = tally;
+    saveTally(sid, tally);
+    let mark = document.visibilityState === 'visible' ? performance.now() : null; // visible since, or null
+    const flush = () => {
+      if (mark === null || done.current) return;
+      const p = performance.now(), to = serverNow();
+      const add = splitSpan(sessionCircle.current, to - (p - mark), to);
+      tally.focusMs += add.focusMs;
+      tally.breakMs += add.breakMs;
+      mark = p;
+      saveTally(sid, tally);
+    };
+    flushRef.current = flush;
+
+    enterSession(uid, code, { sessionId: sid, status: mark !== null ? phaseRef.current : 'left', name: user.name });
     const onVisibility = () => {
       if (done.current) return;
-      if (document.visibilityState === 'hidden') markLeft(uid, code);
-      else markStatus(uid, code, phaseRef.current);
+      if (document.visibilityState === 'hidden') {
+        flush();
+        mark = null;
+        tally.leaves += 1;
+        saveTally(sid, tally);
+        markLeft(uid, code);
+      } else {
+        mark = performance.now();
+        markStatus(uid, code, phaseRef.current);
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    const tick = setInterval(flush, 5000);
     const beat = setInterval(() => { if (document.visibilityState === 'visible') heartbeat(uid, code); }, 60000);
-    return () => { document.removeEventListener('visibilitychange', onVisibility); clearInterval(beat); };
-  }, [sid, uid, code]);
+    return () => {
+      flush();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+      clearInterval(tick);
+      clearInterval(beat);
+    };
+  }, [sid, uid, code]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useWakeLock(!!sid);
+  useWakeLock(!!sid && !summary);
 
   /* Phase changes are written by the phones in the session, taking turns by uid 1.5 s apart: the first
      writes at once, the next only if the change has not shown up by then (the effect re-runs and drops its
@@ -123,22 +176,48 @@ export default function Session({ params }) {
     const write = () => advancePhase(code, sid, target).catch(() => { /* the next phone will */ });
     const turn = writers.current.indexOf(uid);
     const wait = (turn === -1 ? writers.current.length : turn) * 1500;
-    if (!wait) { write(); return undefined; } // now, not on a timer: at the end this page is about to close
+    if (!wait) { write(); return undefined; }
     const timer = setTimeout(write, wait);
     return () => clearTimeout(timer);
   }, [sid, stored, st.live, st.phase, clockOk]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function finish() {
-    if (done.current) return;
+  /* The end of this phone's session, once: the visible minutes not added yet go to today, and the member is
+     back to idle. */
+  function settle() {
+    flushRef.current();
     done.current = true;
+    const { studyMin, breakMin, tally } = closeTally(sid, tallyRef.current || readTally(sid));
+    const at = new Date();
     markStatus(uid, code, 'idle');
-    // Issue #14 adds the minutes, the circle's +1 and the summary sheet here.
-    navigate(`/circle/${code}`, { replace: true });
+    addSessionMinutes(uid, { studyMin, breakMin }, at).catch(() => { /* saved on the device; the score follows later */ });
+    return { at, tally };
   }
+
+  /* …then the summary opens over the finished ring. `natural` when the session ran out; false for "End session". */
+  function finish(natural) {
+    if (done.current) return;
+    const { at, tally } = settle();
+    setSummary({
+      natural,
+      sessionId: sid,
+      day: dayKey(at),
+      weekId,
+      focusMin: Math.round(tally.focusMs / 60000),
+      leaves: tally.leaves,
+      phase: natural || !st.live ? 'focus' : st.phase,
+      progress: natural || !st.live ? 1 : st.progress,
+    });
+  }
+
+  /* Leaving the page while the session runs (the back button) ends it for this phone, as "End session"
+     does. A reload does not get here: the page is not unmounted, and the count carries on after it. */
+  const leaveRef = useRef(null);
+  leaveRef.current = () => { if (sid && !done.current) settle(); };
+  useEffect(() => () => leaveRef.current(), []);
 
   /* The session is over: its time ran out (or the circle moved on). */
   useEffect(() => {
-    if (sid && clockOk && (!st.live || st.sessionId !== sid)) finish();
+    if (sid && clockOk && (!st.live || st.sessionId !== sid)) finish(true);
   }, [sid, clockOk, st.live, st.sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Members in join order, with what the others see. */
@@ -161,13 +240,35 @@ export default function Session({ params }) {
     if (!sid) return;
     const prev = prevStatus.current;
     prevStatus.current = Object.fromEntries(people.map((p) => [p.id, p.status]));
-    if (!prev) return;
+    if (!prev || done.current) return;
     for (const p of people) {
       if (p.you || !(p.id in prev)) continue;
       if (prev[p.id] !== 'left' && p.status === 'left') toast(t('left_toast', { name: p.name }), 'left');
       if (prev[p.id] === 'left' && (p.status === 'focus' || p.status === 'break')) toast(t('back_toast', { name: p.name }), 'focus');
     }
   }, [statusKey, sid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* A completed session counts once for the circle's week. The phones take the same turns as for the
+     phase; a phone that finds it already counted does nothing, and one that leaves the summary before its
+     turn counts at once (the transaction still keeps it to one). */
+  const counted = !!(summary && week.data && Array.isArray(week.data.countedSessions)
+    && week.data.countedSessions.includes(summary.sessionId));
+  const countLater = useRef(null);
+  useEffect(() => {
+    countLater.current = null;
+    if (!summary || !summary.natural || counted) return undefined;
+    const count = () => {
+      countLater.current = null;
+      countSession(code, summary.weekId, summary.sessionId).catch(() => { /* the next phone will */ });
+    };
+    const turn = writers.current.indexOf(uid);
+    const wait = (turn === -1 ? writers.current.length : turn) * 1500;
+    if (!wait) { count(); return undefined; }
+    countLater.current = count;
+    const timer = setTimeout(count, wait);
+    return () => clearTimeout(timer);
+  }, [summary, counted]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (countLater.current) countLater.current(); }, []);
 
   /* The ring redraws only when a dot lights or a member changes, not with every second of the countdown. */
   const focusMin = (c && c.focusMin) || 50;
@@ -180,6 +281,26 @@ export default function Session({ params }) {
     () => <DotRing size={ringSize} dots={dots} phase={ringPhase} progress={lit / dots} members={people} memberSize={ringSize < 320 ? 40 : 46} />,
     [ringSize, dots, ringPhase, lit, membersKey], // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  if (summary) {
+    return (
+      <div className="session is-done">
+        <div className="session-stage" ref={stageRef}>
+          <div className="session-dial" style={{ inlineSize: ringSize, blockSize: ringSize }}>
+            <DotRing
+              size={ringSize} dots={dots} phase={summary.phase} progress={summary.progress}
+              members={people} memberSize={ringSize < 320 ? 40 : 46}
+            />
+          </div>
+        </div>
+        <SummarySheet
+          uid={uid} summary={summary} weeklyGoal={c && c.weeklyGoal} week={week.ready ? week.data || {} : null}
+          onAnother={() => navigate(`/circle/${code}`, { replace: true })}
+          onFinish={() => navigate('/home', { replace: true })}
+        />
+      </div>
+    );
+  }
 
   if (!sid || !st.live) {
     return <div className="session session-wait"><Loader label={t('loading')} /></div>;
@@ -207,7 +328,7 @@ export default function Session({ params }) {
       <ConfirmSheet
         open={confirmEnd} title={t('end_confirm')} text={t('end_confirm_text')}
         confirmLabel={t('end')} cancelLabel={t('cancel')}
-        onConfirm={() => { setConfirmEnd(false); finish(); }} onCancel={() => setConfirmEnd(false)}
+        onConfirm={() => { setConfirmEnd(false); finish(false); }} onCancel={() => setConfirmEnd(false)}
       />
     </div>
   );

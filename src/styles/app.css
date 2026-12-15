@@ -220,3 +220,17 @@
 .session-phase.is-break { color: var(--ink); } /* amber is for the ring only: too light for text */
 .session-note { margin: 0; min-block-size: 3em; max-inline-size: 22em; font-size: 16px; line-height: 1.5; }
 .session-end { color: var(--muted); }
+.session.is-done .session-stage { align-items: flex-start; } /* the finished ring, above the summary */
+
+/* ---------- Session summary sheet (issue #14) ---------- */
+.summary-sheet { text-align: start; }
+.summary-wheel { display: flex; justify-content: center; }
+.summary-score { font: var(--text-numeral); }
+.summary-stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4) var(--space-5); }
+.summary-stat { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--space-1); min-inline-size: 0; }
+.summary-stat.is-circle { grid-column: 1 / -1; }
+.summary-stat dt { font: var(--text-body-sm); color: var(--muted); }
+.summary-stat dd { margin: 0; font: var(--text-stat); font-variant-numeric: tabular-nums; }
+.summary-plus { color: var(--primary); }
+.summary-arrow { color: var(--muted); }
+.summary-note { margin: 0; font: var(--text-body); color: var(--ink-70); }

@@ -28,3 +28,27 @@ export function sessionState(circle, now) {
   }
   return IDLE;
 }
+
+const lengths = (circle) => ({
+  focusMs: Math.max(0, Number(circle && circle.focusMin) || 0) * 60000,
+  breakMs: Math.max(0, Number(circle && circle.breakMin) || 0) * 60000,
+});
+
+/* When the circle's session runs out (server ms), or null before its start time is known. */
+export function sessionEnd(circle) {
+  const start = toMillis(circle && circle.startedAt);
+  if (start == null) return null;
+  const { focusMs, breakMs } = lengths(circle);
+  return start + focusMs + breakMs;
+}
+
+/* How much of the stretch [from, to) (server ms) fell inside the session's focus and inside its break:
+   what a phone adds to its own count for a stretch its page was visible. Time before the start or after
+   the end counts for nothing. */
+export function splitSpan(circle, from, to) {
+  const start = toMillis(circle && circle.startedAt);
+  if (start == null || !(to > from)) return { focusMs: 0, breakMs: 0 };
+  const { focusMs, breakMs } = lengths(circle);
+  const overlap = (a, b) => Math.max(0, Math.min(to, b) - Math.max(from, a));
+  return { focusMs: overlap(start, start + focusMs), breakMs: overlap(start + focusMs, start + focusMs + breakMs) };
+}

@@ -69,6 +69,15 @@ export async function recomputeScores(uid, { goals, now = new Date() } = {}) {
   return { ...update, days, goals: g };
 }
 
+/* A session's visible minutes go to today (users/{uid}/days/{today}.studyMin and .breakMin), then today's
+   score and the records follow. Saved on the device at once; the recompute runs when the server answers. */
+export async function addSessionMinutes(uid, { studyMin, breakMin }, now = new Date()) {
+  if (studyMin > 0 || breakMin > 0) {
+    await settled(setDoc(dayRef(uid, dayKey(now)), { studyMin: increment(studyMin), breakMin: increment(breakMin) }, { merge: true }));
+  }
+  return recomputeScores(uid, { now });
+}
+
 /* ---------- Circles ---------- */
 
 export const MAX_MEMBERS = 8;
@@ -256,6 +265,21 @@ export function advancePhase(code, sessionId, target) {
     const from = PHASE_ORDER[c.phase] ?? PHASE_ORDER.idle;
     if (c.sessionId !== sessionId || PHASE_ORDER[target] <= from) return false;
     tx.update(circleRef(code), { phase: target });
+    return true;
+  });
+}
+
+export const weekRef = (code, weekId) => doc(fb().db, 'circles', code, 'weeks', weekId);
+
+/* A session the circle completed counts once towards its weekly challenge: +1 to sessionsDone only if the
+   sessionId is not in countedSessions yet, so any phone may try and the circle still gets exactly one. */
+export function countSession(code, weekId, sessionId) {
+  return runTransaction(fb().db, async (tx) => {
+    const snap = await tx.get(weekRef(code, weekId));
+    const w = snap.exists() ? snap.data() : {};
+    const counted = Array.isArray(w.countedSessions) ? w.countedSessions : [];
+    if (counted.includes(sessionId)) return false;
+    tx.set(weekRef(code, weekId), { sessionsDone: (Number(w.sessionsDone) || 0) + 1, countedSessions: [...counted, sessionId] });
     return true;
   });
 }
