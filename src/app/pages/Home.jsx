@@ -1,5 +1,5 @@
 /* Home /home: greeting, today's balance, my circles (brief §16). */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Avatar, Button, Card, CodeChip, FormingRing, Icon, LiveBadge, Loader, MiniWheel, ProgressBar } from '../../ui/index.js';
 import { fmtDuration, useT } from '../../i18n/app.js';
 import { useLang } from '../../i18n/index.jsx';
@@ -11,6 +11,7 @@ import { serverNow } from '../../firebase/clock.js';
 import { GOALS, cleanGoals } from '../goals.js';
 import { initialOf, useCollection, useDocData, useInView, useNow } from '../hooks.js';
 import { studyingCount } from '../presence.js';
+import CheckinSheet from '../sheets/CheckinSheet.jsx';
 import CreateJoinSheet from '../sheets/CreateJoinSheet.jsx';
 
 /* "Study 2h10 / 3h": what today reached next to the goal, for each of the four goals. */
@@ -25,12 +26,12 @@ function goalLines(lang, d, goals) {
   };
 }
 
-function TodayCard({ t, lang, day, goals }) {
+function TodayCard({ t, lang, day, goals, cardRef }) {
   const d = day || {};
   const { score } = dayPoints(d, goals);
   const lines = goalLines(lang, d, goals);
   return (
-    <Card as="a" href="/week" className="card-link today-card">
+    <Card as="a" href="/week" className="card-link today-card" ref={cardRef}>
       <div className="today-body">
         <MiniWheel values={dayFractions(d, goals)} dots={150} size={96} label={`${score}/4`} />
         <bdi className="today-score">{score}/4</bdi>
@@ -77,6 +78,19 @@ function CircleCard({ t, circle, weekId, now }) {
   );
 }
 
+/* After 19:00, until today's two answers are in (brief §16). */
+const CHECKIN_HOUR = 19;
+const checkedIn = (d) => !!d && typeof d.sleepH === 'number' && typeof d.phoneFreeH === 'number';
+
+function CheckinCard({ t, onOpen }) {
+  return (
+    <Card className="checkin-card">
+      <h2 className="card-title">{t('checkin_title')}</h2>
+      <Button variant="secondary" onClick={onOpen}>{t('checkin_cta')}</Button>
+    </Card>
+  );
+}
+
 function CircleActions({ t, onOpen }) {
   return (
     <div className="two-buttons">
@@ -98,6 +112,15 @@ export default function Home() {
   const day = useDocData(uid ? ['users', uid, 'days', today] : null);
   const circles = useCollection(uid ? ['circles'] : null, uid ? ['members', 'array-contains', uid] : null);
   const [sheet, setSheet] = useState(null); // 'create' | 'join': which tab the sheet opens on
+  const [checkin, setCheckin] = useState(false);
+  const todayRef = useRef(null);
+  const focusToday = useRef(false);
+  // After a check-in its card is gone: focus goes to the Today card, which now shows the answers.
+  useEffect(() => {
+    if (checkin || !focusToday.current) return;
+    focusToday.current = false;
+    if (todayRef.current) todayRef.current.focus({ preventScroll: true });
+  }, [checkin]);
 
   const name = (profile.data && profile.data.name) || (user && user.name) || '';
   const goals = cleanGoals(profile.data && profile.data.goals);
@@ -110,7 +133,9 @@ export default function Home() {
         <Avatar initial={initialOf(name)} size={36} />
       </header>
 
-      <TodayCard t={t} lang={lang} day={day.data} goals={goals} />
+      <TodayCard t={t} lang={lang} day={day.data} goals={goals} cardRef={todayRef} />
+
+      {now.getHours() >= CHECKIN_HOUR && day.ready && !checkedIn(day.data) ? <CheckinCard t={t} onOpen={() => setCheckin(true)} /> : null}
 
       {!circles.ready ? (
         <div className="center-block"><Loader label={t('loading')} /></div>
@@ -134,6 +159,12 @@ export default function Home() {
       )}
 
       {sheet ? <CreateJoinSheet tab={sheet} onClose={() => setSheet(null)} /> : null}
+      {checkin ? (
+        <CheckinSheet
+          uid={uid} day={day.data} goals={goals}
+          onClose={(saved) => { focusToday.current = saved; setCheckin(false); }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -78,6 +78,13 @@ export async function addSessionMinutes(uid, { studyMin, breakMin }, now = new D
   return recomputeScores(uid, { now });
 }
 
+/* The evening check-in (brief §20): last night's sleep and today's phone-free time on today's day, then
+   today's score and the records follow. */
+export async function saveCheckin(uid, { sleepH, phoneFreeH }, now = new Date()) {
+  await settled(setDoc(dayRef(uid, dayKey(now)), { sleepH, phoneFreeH }, { merge: true }));
+  return recomputeScores(uid, { now });
+}
+
 /* ---------- Circles ---------- */
 
 export const MAX_MEMBERS = 8;
