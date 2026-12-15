@@ -84,6 +84,47 @@
 }
 .hero-hint:lang(ar) { letter-spacing: 0; }
 
+/* ---------- labels that follow the dots (scenes 2 to 4) ----------
+   Fixed, like the canvas; the page moves them with a transform to where the scene says (physical px, so
+   left: 0 here, not a logical property). Hidden until their moment. */
+.dot-label {
+  position: fixed; left: 0; inset-block-start: 0; z-index: 1; pointer-events: none;
+  display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap;
+  font: var(--text-hint); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink);
+  opacity: 0; visibility: hidden; will-change: transform;
+  transition: opacity 400ms var(--ease-calm), visibility 0s linear 400ms;
+}
+.dot-label.is-on { opacity: 1; visibility: visible; transition: opacity 400ms var(--ease-calm); }
+.dot-label:lang(ar) { letter-spacing: 0; }
+/* Scene 2: Aicha, grey when she has left, teal when she is back. Never red; the words say it. */
+.s2-label .status-dot { inline-size: 8px; block-size: 8px; border-radius: var(--radius-round); background: var(--grey); flex: none; }
+.s2-label[data-state="back"] .status-dot { background: var(--teal); }
+.s2-label .when-back, .s2-label[data-state="back"] .when-left { display: none; }
+.s2-label[data-state="back"] .when-back { display: inline; }
+/* Scene 3: an outline icon in the arc's colour, the word in ink. */
+.s3-label .dr-icon { flex: none; }
+.s3-label.is-teal .dr-icon { color: var(--teal); }
+.s3-label.is-amber .dr-icon { color: var(--amber); }
+.s3-label.is-violet .dr-icon { color: var(--violet); }
+.s3-label.is-rose .dr-icon { color: var(--rose); }
+/* Scene 4: inside the rings, this week's number counting up, the best week under it, an Example tag. */
+.s4-label { flex-direction: column; gap: var(--space-1); text-align: center; }
+.s4-this { color: var(--muted); }
+.s4-row { display: inline-flex; align-items: center; gap: var(--space-2); }
+.s4-num { font: var(--text-stat); color: var(--teal); text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.s4-tag {
+  font: var(--text-mono-xs); padding: 2px 8px; border: 1px solid var(--ink-20); border-radius: var(--radius-pill);
+  color: var(--muted); background: var(--card);
+}
+.s4-best { color: var(--muted); }
+
+/* Scene 5: one gentle glow on the button when the dots settle beside it (once a visit). */
+.scene-cta.is-glow .dr-btn { animation: cta-glow var(--duration-form) var(--ease-calm) both; }
+@keyframes cta-glow {
+  from { box-shadow: var(--glow-cta); }
+  to { box-shadow: 0 0 0 8px rgba(0, 137, 123, 0); }
+}
+
 /* ---------- footer ---------- */
 .landing-footer {
   padding: var(--space-8) var(--space-5) calc(var(--space-8) + env(safe-area-inset-bottom));
@@ -107,6 +148,8 @@
     padding-block-start: calc(38vh + 36vmin + 20px); padding-block-start: calc(38svh + 36vmin + 20px);
   }
   .hero-hint { position: static; order: -1; margin-block-end: auto; }
+  /* Room for the sukūn (18 px, centred 28 px before the button) inside the 20 px page margin. */
+  .scene-5 .scene-cta { padding-inline-start: 36px; }
 }
 /* Narrow phones: the Arabic wordmark, then the Latin one, give way to the switch and the button. */
 @media (max-width: 430px) {

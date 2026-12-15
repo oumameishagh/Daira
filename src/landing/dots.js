@@ -5,7 +5,7 @@
    A scene (scenes.js) says where every dot should be: `enter(f)` gives each dot its place in the shape (dots
    and places both sorted by angle, see assignByAngle), and `update(f, t, dt)` writes this frame's targets
    (f.tx, f.ty), colour targets (f.tr, f.tg, f.tb, f.ta), lit flags (f.tl) and the field's k, jitter and
-   pointer repel. This module moves the dots there, and handles what every scene shares: the per-dot delay
+   pointer repel; an optional `leave()` is called when the scene is replaced. This module moves the dots there, and handles what every scene shares: the per-dot delay
    and the stronger spring of a scene change, the pointer, the frame budget, resizing. Scenes may also read
    f.pointer (moved: the time of the last real movement, in ms like f.now) and keep their own results in
    f.state, which the page reads in onFrame. */
@@ -236,6 +236,7 @@ export function createField(canvas, { count, state = {}, onFrame, onAnchors, onD
     if (scene) { // hold every dot's current target until its own delay is over
       hx.set(f.tx); hy.set(f.ty); hr.set(f.tr); hg.set(f.tg); hb.set(f.tb); ha.set(f.ta); hl.set(f.tl);
       changedAt = f.time;
+      if (scene.leave) scene.leave();
     }
     scene = next;
     f.spareOn = false;
@@ -356,6 +357,7 @@ export function createField(canvas, { count, state = {}, onFrame, onAnchors, onD
 
   function destroy() {
     stop();
+    if (scene && scene.leave) scene.leave();
     for (const [type, fn] of listeners) window.removeEventListener(type, fn, passive);
     onDir.disconnect();
     canvas.removeEventListener('webglcontextlost', onLost);
@@ -366,5 +368,5 @@ export function createField(canvas, { count, state = {}, onFrame, onAnchors, onD
   }
 
   start();
-  return { field: f, setScene, start, stop, destroy, resize, gl: () => gl };
+  return { field: f, setScene, current: () => scene, start, stop, destroy, resize, gl: () => gl };
 }
