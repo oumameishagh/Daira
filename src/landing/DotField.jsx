@@ -1,0 +1,54 @@
+/* The canvas behind the landing (brief §5): canvas#dots, fixed, aria-hidden. The engine and its scenes are
+   a separate chunk (field.js), imported after the first paint, so the page's text is always there first.
+   `scene` names a scene in scenes.js; `state` is an object scenes may read every frame (scroll progress…);
+   onUnsupported() when there is no WebGL2 (or the chunk cannot load): the page then shows its static shapes. */
+import { useEffect, useRef } from 'react';
+
+export default function DotField({ scene = 'chaos', state, onAnchors, onUnsupported, onDowngrade }) {
+  const canvasRef = useRef(null);
+  const engineRef = useRef(null);
+  const modRef = useRef(null);
+  const latest = useRef(null);
+  latest.current = { scene, onAnchors, onUnsupported, onDowngrade };
+
+  useEffect(() => {
+    let alive = true, engine = null, timer = 0;
+    const fail = () => { if (alive && latest.current.onUnsupported) latest.current.onUnsupported(); };
+    function load() {
+      import('./field.js').then((m) => {
+        if (!alive || !canvasRef.current) return;
+        const c = navigator.connection;
+        const count = m.dotCount({ width: window.innerWidth, saveData: !!(c && c.saveData), cores: navigator.hardwareConcurrency || 8 });
+        try {
+          engine = m.createField(canvasRef.current, {
+            count,
+            state: state || {},
+            onAnchors: (a) => { if (latest.current.onAnchors) latest.current.onAnchors(a); },
+            onDowngrade: (n) => { if (latest.current.onDowngrade) latest.current.onDowngrade(n); },
+          });
+        } catch { engine = null; } // a shader the GPU refuses: same as no WebGL2
+        if (!engine) { fail(); return; }
+        engineRef.current = engine;
+        modRef.current = m;
+        engine.setScene(m.SCENES[latest.current.scene]());
+        if (import.meta.env.DEV) window.__dots = { engine, SCENES: m.SCENES }; // for the browser checks
+      }, fail);
+    }
+    // After the first paint: a frame, then a task.
+    const frame = requestAnimationFrame(() => { timer = setTimeout(load, 0); });
+    return () => {
+      alive = false;
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      if (engine) engine.destroy();
+      engineRef.current = null;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const engine = engineRef.current, m = modRef.current;
+    if (engine && m && m.SCENES[scene]) engine.setScene(m.SCENES[scene]());
+  }, [scene]);
+
+  return <canvas id="dots" ref={canvasRef} className="dots-canvas" aria-hidden="true" />;
+}

@@ -5,3 +5,7 @@
 .landing main { padding: var(--space-8) var(--space-5); max-inline-size: 420px; display: grid; gap: var(--space-4); }
 .landing h1 { font-weight: 600; font-size: clamp(40px, 12vw, 56px); line-height: 1.05; letter-spacing: -0.02em; }
 .landing p { font-size: 18px; line-height: 1.6; color: var(--muted); }
+
+/* The dot field (issue #17): fixed behind everything, never in the way of a click or a selection. */
+.dots-canvas { position: fixed; inset: 0; z-index: 0; display: block; inline-size: 100%; block-size: 100%; pointer-events: none; }
+.landing-header, .landing main { position: relative; z-index: 1; }
