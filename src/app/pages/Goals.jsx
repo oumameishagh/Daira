@@ -6,7 +6,7 @@ import { useLang } from '../../i18n/index.jsx';
 import { getProfile, saveGoals } from '../../firebase/api.js';
 import { getUser } from '../../lib/prefs.js';
 import { navigate } from '../../router.jsx';
-import { DEFAULT_GOALS, GOALS, PATTERNS, cleanGoals, previewFractions } from '../goals.js';
+import { DEFAULT_GOALS, GOALS, PATTERN_OPTIONS, cleanGoals, previewFractions } from '../goals.js';
 
 export default function Goals({ query }) {
   const t = useT();
@@ -64,7 +64,7 @@ export default function Goals({ query }) {
             <span className="goal-control">
               {g.key === 'breaks' ? (
                 <SegmentedControl
-                  options={PATTERNS.map((p) => ({ value: p.value, label: p.value }))}
+                  options={PATTERN_OPTIONS}
                   value={goals.pattern} onChange={set('pattern')} label={t('session_pattern')}
                 />
               ) : (

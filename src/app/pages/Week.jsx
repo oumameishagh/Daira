@@ -8,7 +8,7 @@ import { useLang } from '../../i18n/index.jsx';
 import { getUser, rippledFor, setRippled } from '../../lib/prefs.js';
 import { weekView } from '../../lib/score.js';
 import { dayKey, parseDayKey, weekKeys } from '../../lib/time.js';
-import { GOALS, cleanGoals } from '../goals.js';
+import { DEFAULT_WEEKLY_GOAL, GOALS, cleanGoals } from '../goals.js';
 import { useCollection, useDocData, useNow } from '../hooks.js';
 import { demoWeek } from '../demo.js';
 
@@ -26,7 +26,7 @@ function ChallengeRow({ name, done, goal, href }) {
 function LiveChallenge({ circle, weekId }) {
   const week = useDocData(['circles', circle.id, 'weeks', weekId]);
   const done = (week.data && Number(week.data.sessionsDone)) || 0;
-  return <ChallengeRow name={circle.name} done={done} goal={circle.weeklyGoal || 10} href={`/circle/${circle.id}`} />;
+  return <ChallengeRow name={circle.name} done={done} goal={circle.weeklyGoal || DEFAULT_WEEKLY_GOAL} href={`/circle/${circle.id}`} />;
 }
 
 function WeekBody({ view, demo, challenges }) {

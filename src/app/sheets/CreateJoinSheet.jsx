@@ -7,6 +7,7 @@ import { CircleError, createCircle, joinCircle } from '../../firebase/api.js';
 import { CIRCLE_NAME_MAX, cleanName } from '../../lib/names.js';
 import { getUser } from '../../lib/prefs.js';
 import { navigate } from '../../router.jsx';
+import { DEFAULT_WEEKLY_GOAL, WEEKLY_GOAL_RANGE } from '../goals.js';
 import { shareText } from '../share.js';
 
 const reason = (e) => (e instanceof CircleError ? e.key : 'net_err');
@@ -18,7 +19,7 @@ function ErrorLine({ children }) {
 
 function CreateForm({ t, user, hidden, onCreated }) {
   const [name, setName] = useState('');
-  const [goal, setGoal] = useState(10);
+  const [goal, setGoal] = useState(DEFAULT_WEEKLY_GOAL);
   const [nameErr, setNameErr] = useState(false);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,7 @@ function CreateForm({ t, user, hidden, onCreated }) {
       <div className="sheet-field">
         <span className="dr-field-label" aria-hidden="true">{t('sessions_goal')}</span>
         <Stepper
-          value={goal} onChange={setGoal} min={3} max={30} step={1} label={t('sessions_goal')}
+          value={goal} onChange={setGoal} min={WEEKLY_GOAL_RANGE.min} max={WEEKLY_GOAL_RANGE.max} step={1} label={t('sessions_goal')}
           decreaseLabel={t('decrease')} increaseLabel={t('increase')}
         />
       </div>

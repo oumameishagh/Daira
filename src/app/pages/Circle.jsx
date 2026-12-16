@@ -13,7 +13,7 @@ import { getUser } from '../../lib/prefs.js';
 import { sessionState } from '../../lib/session.js';
 import { isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
-import { PATTERNS, cleanGoals, patternOf } from '../goals.js';
+import { DEFAULT_WEEKLY_GOAL, PATTERN_OPTIONS, cleanGoals, patternOf } from '../goals.js';
 import { useCollection, useDocData, useSessionNow, useWidth } from '../hooks.js';
 import { initialOf } from '../../lib/names.js';
 import { memberStatus } from '../presence.js';
@@ -22,7 +22,6 @@ import { shareText } from '../share.js';
 /* ?quick=1, in dev and emulator builds only: a 30 s focus and 15 s break, for the end-to-end tests. */
 const QUICK_ALLOWED = import.meta.env.DEV || USE_EMULATOR;
 const QUICK = { focusMin: 0.5, breakMin: 0.25 };
-const PATTERN_OPTIONS = PATTERNS.map((p) => ({ value: p.value, label: p.value }));
 const STATUS_WORD = { focus: 'focus', break: 'break', left: 'status_left', offline: 'status_offline', idle: 'status_idle' };
 
 /* "More options": a one-item menu. Escape or a tap elsewhere closes it, and focus returns to the button. */
@@ -186,7 +185,7 @@ export default function Circle({ params, query }) {
       return { id: m.id, name, you: m.id === uid, initial: initialOf(name), status, label: `${name} · ${t(STATUS_WORD[status])}` };
     });
   const done = (week.data && week.data.sessionsDone) || 0;
-  const goal = c.weeklyGoal || 10;
+  const goal = c.weeklyGoal || DEFAULT_WEEKLY_GOAL;
   const ringSize = Math.min(340, ringWidth);
 
   return (

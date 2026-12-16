@@ -6,7 +6,8 @@ import {
 } from 'firebase/firestore';
 import { fb } from './init.js';
 import { addDays, dayKey } from '../lib/time.js';
-import { DEFAULT_GOALS, scoreUpdate } from '../lib/score.js';
+import { scoreUpdate } from '../lib/score.js';
+import { DEFAULT_GOALS } from '../lib/goals.js';
 import { isCode, randomCode, randomId } from '../lib/code.js';
 import { sessionState } from '../lib/session.js';
 import { serverNow, stampAndCalibrate } from './clock.js';

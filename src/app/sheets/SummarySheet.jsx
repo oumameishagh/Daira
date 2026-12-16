@@ -3,7 +3,7 @@
 import { BottomSheet, Button, MiniWheel } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
 import { dayFractions, dayPoints } from '../../lib/score.js';
-import { cleanGoals } from '../goals.js';
+import { DEFAULT_WEEKLY_GOAL, cleanGoals } from '../goals.js';
 import { useDocData } from '../hooks.js';
 
 /* summary = { natural, sessionId, focusMin, leaves, day (YYYY-MM-DD) }; week = the circle's week doc
@@ -18,7 +18,7 @@ export default function SummarySheet({ uid, summary, weeklyGoal, week, onAnother
 
   const done = (week && Number(week.sessionsDone)) || 0;
   const counted = !!(week && Array.isArray(week.countedSessions) && week.countedSessions.includes(summary.sessionId));
-  const goal = weeklyGoal || 10;
+  const goal = weeklyGoal || DEFAULT_WEEKLY_GOAL;
   // Ending early does not count for the circle. A completed session shows its +1 even before it is saved.
   const after = summary.natural && !counted ? done + 1 : done;
 

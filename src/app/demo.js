@@ -2,7 +2,7 @@
    it never reads or writes Firebase, and nothing of it is ever stored or mixed with real data.
    The week is a full one, Monday to Sunday, so that 22/28 is reachable: [2, 3, 3, 2, 4, 4, 4], a new best
    over 19, three balanced days in a row (Friday to Sunday), and "L3 Réseaux" at 8/10. */
-import { DEFAULT_GOALS } from '../lib/score.js';
+import { DEFAULT_GOALS } from '../lib/goals.js';
 import { addDays, isoWeekId, weekKeys } from '../lib/time.js';
 
 // studyMin, breakMin, sleepH, phoneFreeH against the default goals (study 3 h, sleep 7 h, phone-free 1 h).

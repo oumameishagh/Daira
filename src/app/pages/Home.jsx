@@ -8,7 +8,8 @@ import { dayKey, isoWeekId } from '../../lib/time.js';
 import { dayFractions, dayPoints } from '../../lib/score.js';
 import { sessionState } from '../../lib/session.js';
 import { serverNow } from '../../firebase/clock.js';
-import { GOALS, cleanGoals } from '../goals.js';
+import { DEFAULT_WEEKLY_GOAL, GOALS, cleanGoals } from '../goals.js';
+import { breakTargetMin } from '../../lib/score.js';
 import { useCollection, useDocData, useInView, useNow } from '../hooks.js';
 import { initialOf } from '../../lib/names.js';
 import { studyingCount } from '../presence.js';
@@ -21,7 +22,7 @@ function goalLines(lang, d, goals) {
   const hours = (h) => (typeof h === 'number' ? dur(h * 60) : '—');
   return {
     study: `${dur(d.studyMin)} / ${dur(goals.studyH * 60)}`,
-    breaks: d.studyMin > 0 ? `${dur(d.breakMin)} / ${dur(Math.ceil(0.15 * d.studyMin))}` : dur(d.breakMin),
+    breaks: d.studyMin > 0 ? `${dur(d.breakMin)} / ${dur(breakTargetMin(d.studyMin))}` : dur(d.breakMin),
     sleep: `${hours(d.sleepH)} / ${hours(goals.sleepH)}`,
     phoneFree: `${hours(d.phoneFreeH)} / ${hours(goals.phoneFreeH)}`,
   };
@@ -61,7 +62,7 @@ function CircleCard({ t, circle, weekId, now }) {
   const current = (circle.members || []).map((id) => members.docs.find((m) => m.id === id)).filter(Boolean);
   const studying = studyingCount(current, now, session);
   const done = (week.data && week.data.sessionsDone) || 0;
-  const goal = circle.weeklyGoal || 10;
+  const goal = circle.weeklyGoal || DEFAULT_WEEKLY_GOAL;
   return (
     <Card as="a" href={`/circle/${circle.id}`} className="card-link circle-card" ref={ref}>
       <div className="circle-card-head">

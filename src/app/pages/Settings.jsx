@@ -8,10 +8,9 @@ import { deleteUserData, saveName, saveProfile } from '../../firebase/api.js';
 import { forgetDevice } from '../../firebase/init.js';
 import { PERSON_NAME_MAX, cleanName } from '../../lib/names.js';
 import { clearAll, getUser, isMotionPaused, setMotionPaused, setUser } from '../../lib/prefs.js';
-import { PATTERNS, cleanGoals } from '../goals.js';
+import { PATTERN_OPTIONS, cleanGoals } from '../goals.js';
 import { useDocData } from '../hooks.js';
 
-const PATTERN_OPTIONS = PATTERNS.map((p) => ({ value: p.value, label: p.value }));
 
 /* Name with an Edit button; editing swaps in a field with Save and Cancel (Escape cancels). Focus goes to
    the field, and back to Edit afterwards. */
