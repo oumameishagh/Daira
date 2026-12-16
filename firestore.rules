@@ -2,7 +2,8 @@ rules_version = '2';
 
 // Daira security rules. Data model:
 //   users/{uid}/...                 the user's own tree (profile, days, records)
-//   circles/{code}                  name, weeklyGoal, members[], hostId, phase, sessionId, startedAt, focusMin, breakMin
+//   circles/{code}                  name, weeklyGoal, members[], hostId, phase, createdAt,
+//                                   sessionId, startedAt, focusMin, breakMin (once a session started)
 //   circles/{code}/members/{uid}    name, status, leaves, lastSeen
 //   circles/{code}/weeks/{weekId}   sessionsDone, countedSessions[]
 service cloud.firestore {
@@ -34,9 +35,11 @@ service cloud.firestore {
       // Any signed-in user can read a circle: joining by code needs it.
       allow read: if signedIn();
 
-      // Create a circle only as its sole member and host, with a valid code and settings.
+      // Create a circle only as its sole member and host, with a valid code and settings, and nothing else.
       allow create: if signedIn()
         && code.matches('^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$')
+        && request.resource.data.keys().hasOnly(['name', 'weeklyGoal', 'members', 'hostId', 'phase', 'createdAt'])
+        && request.resource.data.createdAt == request.time
         && request.resource.data.members == [request.auth.uid]
         && request.resource.data.hostId == request.auth.uid
         && request.resource.data.phase == 'idle'
@@ -47,14 +50,65 @@ service cloud.firestore {
         && request.resource.data.weeklyGoal >= 3
         && request.resource.data.weeklyGoal <= 30;
 
-      // Members keep the member list as it is, or remove only themselves (leaving).
-      function membersKeptOrSelfRemoved() {
+      // A member's update is exactly one of three moves (ADR-001): leave, start a session, or advance its
+      // phase. name, weeklyGoal, hostId and createdAt never change. Fields of an existing circle are read with
+      // get(key, default): a circle written by an older version may lack them.
+      function changes() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      // The three session patterns: 25/5, 50/10, and the quick 0.5/0.25 used in development and tests.
+      function validPattern(focusMin, breakMin) {
+        return (focusMin == 25 && breakMin == 5)
+          || (focusMin == 50 && breakMin == 10)
+          || (focusMin == 0.5 && breakMin == 0.25);
+      }
+
+      function phaseRank(phase) {
+        return phase == 'focus' ? 0 : (phase == 'break' ? 1 : (phase == 'idle' ? 2 : -1));
+      }
+
+      // Leave: only `members` changes, and only the caller is taken out.
+      function isLeave() {
         let before = resource.data.members;
         let after = request.resource.data.members;
-        return after == before
-          || (after.size() == before.size() - 1
-              && before.hasAll(after)
-              && !(request.auth.uid in after));
+        return changes().hasOnly(['members'])
+          && after.size() == before.size() - 1
+          && before.hasAll(after)
+          && !(request.auth.uid in after);
+      }
+
+      // Start: a new session id, focus from now (the server's time), one of the patterns.
+      function isStart() {
+        let next = request.resource.data;
+        return changes().hasOnly(['phase', 'sessionId', 'startedAt', 'focusMin', 'breakMin'])
+          && next.phase == 'focus'
+          && next.sessionId is string
+          && next.sessionId.matches('^[0-9a-f]{16}$')
+          && next.sessionId != resource.data.get('sessionId', null)
+          && next.startedAt == request.time
+          && validPattern(next.get('focusMin', null), next.get('breakMin', null));
+      }
+
+      // When `phase` may begin, in ms after the start: the break at the end of focus, idle at the end of the
+      // break. Five seconds early is allowed for clocks a little ahead.
+      function phaseStartMs(phase, focusMin, breakMin) {
+        return int((phase == 'break' ? focusMin : focusMin + breakMin) * 60000) - 5000;
+      }
+
+      // Advance: only `phase` changes, forward (focus → break → idle, or focus → idle), once its time has come.
+      function isAdvance() {
+        let before = resource.data;
+        let target = request.resource.data.phase;
+        let startedAt = before.get('startedAt', null);
+        let focusMin = before.get('focusMin', null);
+        let breakMin = before.get('breakMin', null);
+        return changes().hasOnly(['phase'])
+          && (target == 'break' || target == 'idle')
+          && phaseRank(target) > phaseRank(before.get('phase', 'idle'))
+          && startedAt is timestamp
+          && validPattern(focusMin, breakMin)
+          && request.time >= startedAt + duration.value(phaseStartMs(target, focusMin, breakMin), 'ms');
       }
 
       // A non-member may add exactly themselves to `members`, and nothing else, while there are fewer than 8.
@@ -63,7 +117,7 @@ service cloud.firestore {
         let after = request.resource.data.members;
         return !(request.auth.uid in before)
           && before.size() < 8
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && changes().hasOnly(['members'])
           && after.size() == before.size() + 1
           && after.hasAll(before)
           && request.auth.uid in after;
@@ -71,7 +125,7 @@ service cloud.firestore {
 
       allow update: if signedIn()
         && request.resource.data.members.size() <= 8
-        && ((request.auth.uid in resource.data.members && membersKeptOrSelfRemoved())
+        && ((request.auth.uid in resource.data.members && (isLeave() || isStart() || isAdvance()))
             || selfJoin());
 
       allow delete: if false;

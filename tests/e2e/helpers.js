@@ -145,6 +145,13 @@ export async function fsPut(path, data) {
   if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
 }
 
+export async function fsGet(path) {
+  const res = await fetch(FS + path, { headers: ADMIN });
+  if (res.status === 404) return null;
+  const body = await res.json();
+  return decode({ mapValue: { fields: body.fields || {} } });
+}
+
 export async function fsList(path) {
   const res = await fetch(FS + path, { headers: ADMIN });
   const body = await res.json();

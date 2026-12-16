@@ -2,7 +2,9 @@
 import { afterAll, afterEach, beforeAll, describe, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, getDocs, collection, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import {
+  deleteDoc, doc, getDoc, getDocs, collection, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch,
+} from 'firebase/firestore';
 
 vi.setConfig({ testTimeout: 30000, hookTimeout: 60000 });
 
@@ -21,6 +23,15 @@ const seed = (path, data) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(c
 const circleData = (members, extra = {}) => ({
   name: 'L3 Réseaux', weeklyGoal: 10, members, hostId: members[0], phase: 'idle', createdAt: 1, ...extra,
 });
+/* A circle as createCircle writes it. */
+const newCircle = (members, extra = {}) => circleData(members, { createdAt: serverTimestamp(), ...extra });
+
+/* Sessions: ids as randomId makes them, a start time `min` minutes ago by the server clock. */
+const HEX = 'a1b2c3d4e5f60718';
+const HEX2 = '0f1e2d3c4b5a6978';
+const ago = (min) => Timestamp.fromMillis(Date.now() - min * 60000);
+const running = (extra = {}) => ({ phase: 'focus', sessionId: HEX, startedAt: ago(1), focusMin: 25, breakMin: 5, ...extra });
+const start = (extra = {}) => ({ phase: 'focus', sessionId: HEX2, startedAt: serverTimestamp(), focusMin: 25, breakMin: 5, ...extra });
 
 describe('users tree', () => {
   it('lets a user read and write their own profile, days and records', async () => {
@@ -52,22 +63,29 @@ describe('users tree', () => {
 
 describe('circles: create and read', () => {
   it('lets a user create a circle as its sole member and host', async () => {
-    await assertSucceeds(setDoc(doc(db('alice'), 'circles/K7M2'), circleData(['alice'])));
+    await assertSucceeds(setDoc(doc(db('alice'), 'circles/K7M2'), newCircle(['alice'])));
   });
 
   it('rejects other members, another host, bad codes and bad settings', async () => {
     const a = db('alice');
-    await assertFails(setDoc(doc(a, 'circles/K7M2'), circleData(['alice', 'bob'])));
-    await assertFails(setDoc(doc(a, 'circles/K7M2'), circleData(['alice'], { hostId: 'bob' })));
-    await assertFails(setDoc(doc(a, 'circles/k7m2'), circleData(['alice'])));
-    await assertFails(setDoc(doc(a, 'circles/IO01'), circleData(['alice'])));
-    await assertFails(setDoc(doc(a, 'circles/K7M2X'), circleData(['alice'])));
-    await assertFails(setDoc(doc(a, 'circles/K7M2'), circleData(['alice'], { name: '' })));
-    await assertFails(setDoc(doc(a, 'circles/K7M2'), circleData(['alice'], { name: 'x'.repeat(25) })));
-    await assertFails(setDoc(doc(a, 'circles/K7M2'), circleData(['alice'], { weeklyGoal: 2 })));
-    await assertFails(setDoc(doc(a, 'circles/K7M2'), circleData(['alice'], { weeklyGoal: 31 })));
-    await assertFails(setDoc(doc(a, 'circles/K7M2'), circleData(['alice'], { phase: 'focus' })));
-    await assertFails(setDoc(doc(db(null), 'circles/K7M2'), circleData(['alice'])));
+    await assertFails(setDoc(doc(a, 'circles/K7M2'), newCircle(['alice', 'bob'])));
+    await assertFails(setDoc(doc(a, 'circles/K7M2'), newCircle(['alice'], { hostId: 'bob' })));
+    await assertFails(setDoc(doc(a, 'circles/k7m2'), newCircle(['alice'])));
+    await assertFails(setDoc(doc(a, 'circles/IO01'), newCircle(['alice'])));
+    await assertFails(setDoc(doc(a, 'circles/K7M2X'), newCircle(['alice'])));
+    await assertFails(setDoc(doc(a, 'circles/K7M2'), newCircle(['alice'], { name: '' })));
+    await assertFails(setDoc(doc(a, 'circles/K7M2'), newCircle(['alice'], { name: 'x'.repeat(25) })));
+    await assertFails(setDoc(doc(a, 'circles/K7M2'), newCircle(['alice'], { weeklyGoal: 2 })));
+    await assertFails(setDoc(doc(a, 'circles/K7M2'), newCircle(['alice'], { weeklyGoal: 31 })));
+    await assertFails(setDoc(doc(a, 'circles/K7M2'), newCircle(['alice'], { phase: 'focus' })));
+    await assertFails(setDoc(doc(db(null), 'circles/K7M2'), newCircle(['alice'])));
+  });
+
+  it('rejects extra fields and a creation time that is not the server\'s', async () => {
+    const a = db('alice');
+    await assertFails(setDoc(doc(a, 'circles/K7M2'), newCircle(['alice'], { sessionId: HEX })));
+    await assertFails(setDoc(doc(a, 'circles/K7M2'), newCircle(['alice'], { createdAt: Timestamp.now() })));
+    await assertFails(setDoc(doc(a, 'circles/K7M2'), circleData(['alice'])));
   });
 
   it('lets any signed-in user read a circle (to join by code), but not visitors', async () => {
@@ -121,23 +139,124 @@ describe('circles: joining', () => {
   });
 });
 
-describe('circles: members updating', () => {
-  it('lets a member start a session and change phase', async () => {
+describe('circles: starting a session', () => {
+  it.each([[25, 5], [50, 10], [0.5, 0.25]])('lets a member start a %s/%s session', async (focusMin, breakMin) => {
     await seed('circles/K7M2', circleData(['alice', 'bob']));
-    await assertSucceeds(updateDoc(doc(db('bob'), 'circles/K7M2'), { phase: 'focus', sessionId: 's1', focusMin: 50, breakMin: 10 }));
+    await assertSucceeds(updateDoc(doc(db('bob'), 'circles/K7M2'), start({ focusMin, breakMin })));
+  });
+
+  it('lets a start replace a session that ran out, or one left broken', async () => {
+    const a = doc(db('alice'), 'circles/K7M2');
+    await seed('circles/K7M2', circleData(['alice'], running({ phase: 'break', startedAt: ago(200) })));
+    await assertSucceeds(updateDoc(a, start()));
+    await seed('circles/K7M2', circleData(['alice'], { phase: 'focus', sessionId: HEX }));
+    await assertSucceeds(updateDoc(a, start()));
+    await seed('circles/K7M2', circleData(['alice'], running({ focusMin: 45, breakMin: 3, startedAt: 7 })));
+    await assertSucceeds(updateDoc(a, start({ focusMin: 50, breakMin: 10 })));
+  });
+
+  it('rejects a start with a bad id, phase, time or pattern, or with anything else', async () => {
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running()));
+    const b = doc(db('bob'), 'circles/K7M2');
+    await assertFails(updateDoc(b, start({ sessionId: 's1' })));
+    await assertFails(updateDoc(b, start({ sessionId: HEX })));
+    await assertFails(updateDoc(b, start({ sessionId: HEX2.toUpperCase() })));
+    await assertFails(updateDoc(b, start({ phase: 'break' })));
+    await assertFails(updateDoc(b, start({ startedAt: Timestamp.now() })));
+    await assertFails(updateDoc(b, start({ startedAt: ago(-60) })));
+    await assertFails(updateDoc(b, start({ focusMin: 30, breakMin: 5 })));
+    await assertFails(updateDoc(b, start({ focusMin: 25, breakMin: 10 })));
+    await assertFails(updateDoc(b, start({ focusMin: '25' })));
+    await assertFails(updateDoc(b, start({ name: 'Mine' })));
+    await assertFails(updateDoc(b, start({ hostId: 'bob' })));
+    await assertFails(updateDoc(b, { phase: 'focus', sessionId: HEX2, focusMin: 50, breakMin: 10 }));
+  });
+
+  it('rejects a start with no start time on a new circle', async () => {
+    await seed('circles/K7M2', circleData(['alice', 'bob']));
+    await assertFails(updateDoc(doc(db('bob'), 'circles/K7M2'), { phase: 'focus', sessionId: HEX, focusMin: 50, breakMin: 10 }));
   });
 
   it('blocks non-members from changing a circle', async () => {
     await seed('circles/K7M2', circleData(['alice']));
+    await assertFails(updateDoc(doc(db('bob'), 'circles/K7M2'), start()));
     await assertFails(updateDoc(doc(db('bob'), 'circles/K7M2'), { phase: 'focus' }));
   });
+});
 
+describe('circles: advancing the phase', () => {
+  it.each([[25, 5], [50, 10], [0.5, 0.25]])('lets a member move %s/%s focus → break → idle once each is due', async (focusMin, breakMin) => {
+    const b = doc(db('bob'), 'circles/K7M2');
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ focusMin, breakMin, startedAt: ago(focusMin + 0.05) })));
+    await assertSucceeds(updateDoc(b, { phase: 'break' }));
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ phase: 'break', focusMin, breakMin, startedAt: ago(focusMin + breakMin + 0.05) })));
+    await assertSucceeds(updateDoc(b, { phase: 'idle' }));
+  });
+
+  it('lets a phone that missed the break move focus → idle', async () => {
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ startedAt: ago(31) })));
+    await assertSucceeds(updateDoc(doc(db('bob'), 'circles/K7M2'), { phase: 'idle' }));
+  });
+
+  it('allows a phase up to 5 s early, not more', async () => {
+    const b = doc(db('bob'), 'circles/K7M2');
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ startedAt: Timestamp.fromMillis(Date.now() - 25 * 60000 + 15000) })));
+    await assertFails(updateDoc(b, { phase: 'break' }));
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ startedAt: Timestamp.fromMillis(Date.now() - 25 * 60000 + 2000) })));
+    await assertSucceeds(updateDoc(b, { phase: 'break' }));
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ phase: 'break', startedAt: Timestamp.fromMillis(Date.now() - 30 * 60000 + 15000) })));
+    await assertFails(updateDoc(b, { phase: 'idle' }));
+  });
+
+  it('rejects going back, standing still, or changing anything else with the phase', async () => {
+    const b = doc(db('bob'), 'circles/K7M2');
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ startedAt: ago(26) })));
+    await assertFails(updateDoc(b, { phase: 'focus' }));
+    await assertFails(updateDoc(b, { phase: 'paused' }));
+    await assertFails(updateDoc(b, { phase: 'break', sessionId: HEX2 }));
+    await assertFails(updateDoc(b, { phase: 'break', focusMin: 0.5, breakMin: 0.25 }));
+    await assertFails(updateDoc(b, { phase: 'break', startedAt: ago(40) }));
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ phase: 'break', startedAt: ago(31) })));
+    await assertFails(updateDoc(b, { phase: 'focus' }));
+    await assertFails(updateDoc(b, { phase: 'break' }));
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ phase: 'idle', startedAt: ago(31) })));
+    await assertFails(updateDoc(b, { phase: 'break' }));
+  });
+
+  it('rejects advancing a circle whose session cannot be timed', async () => {
+    const a = doc(db('alice'), 'circles/K7M2');
+    await seed('circles/K7M2', circleData(['alice'], { phase: 'focus', sessionId: HEX }));
+    await assertFails(updateDoc(a, { phase: 'idle' }));
+    await seed('circles/K7M2', circleData(['alice'], running({ focusMin: 45, breakMin: 3, startedAt: ago(100) })));
+    await assertFails(updateDoc(a, { phase: 'idle' }));
+    await seed('circles/K7M2', circleData(['alice'], running({ startedAt: Date.now() - 100 * 60000 })));
+    await assertFails(updateDoc(a, { phase: 'idle' }));
+  });
+});
+
+describe('circles: leaving and fixed fields', () => {
   it('lets a member leave, but not remove or add someone else', async () => {
     await seed('circles/K7M2', circleData(['alice', 'bob', 'carol']));
     const b = db('bob');
     await assertFails(updateDoc(doc(b, 'circles/K7M2'), { members: ['bob', 'carol'] }));
     await assertFails(updateDoc(doc(b, 'circles/K7M2'), { members: ['alice', 'bob', 'carol', 'dave'] }));
     await assertSucceeds(updateDoc(doc(b, 'circles/K7M2'), { members: ['alice', 'carol'] }));
+  });
+
+  it('rejects leaving and changing something else in the same write', async () => {
+    await seed('circles/K7M2', circleData(['alice', 'bob', 'carol'], running({ startedAt: ago(40) })));
+    const b = doc(db('bob'), 'circles/K7M2');
+    await assertFails(updateDoc(b, { members: ['alice', 'carol'], phase: 'idle' }));
+    await assertFails(updateDoc(b, { members: ['alice', 'carol'], hostId: 'carol' }));
+  });
+
+  it('never changes the name, the weekly goal, the host or the creation time', async () => {
+    await seed('circles/K7M2', circleData(['alice', 'bob']));
+    const a = doc(db('alice'), 'circles/K7M2');
+    await assertFails(updateDoc(a, { name: 'Autre' }));
+    await assertFails(updateDoc(a, { weeklyGoal: 12 }));
+    await assertFails(updateDoc(a, { hostId: 'bob' }));
+    await assertFails(updateDoc(a, { createdAt: serverTimestamp() }));
   });
 
   it('never deletes a circle', async () => {

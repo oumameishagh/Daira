@@ -1,7 +1,7 @@
 /* Two phones, one evening (brief §27): a circle created and joined with its code, a live session (with
    ?quick=1: 30 s of focus, 15 s of break), one phone switching apps, the summaries, the check-in, My week. */
 import { isoWeekId } from '../../src/lib/time.js';
-import { test, expect, newPhone, signUp, setVisible, eveningZone, dayKeyIn, fsList, fsPut, redPixels } from './helpers.js';
+import { test, expect, newPhone, signUp, setVisible, eveningZone, dayKeyIn, fsGet, fsList, fsPut, redPixels } from './helpers.js';
 
 const seconds = async (page) => {
   const [m, s] = (await page.locator('.session-time').textContent()).split(':').map(Number);
@@ -76,9 +76,10 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
     await expect(a.locator('.dr-toast', { hasText: 'Sidi · back in the circle' })).toBeVisible({ timeout: 2000 });
   });
 
-  await test.step('the break starts on both phones together', async () => {
+  await test.step('the break starts on both phones together, and a phone writes it to the circle', async () => {
     await expect(a.locator('.session-phase')).toHaveText('Break', { timeout: 40_000 });
     await expect(b.locator('.session-phase')).toHaveText('Break', { timeout: 2000 });
+    await expect.poll(async () => (await fsGet(`circles/${code}`)).phase, { timeout: 10_000 }).toBe('break');
   });
 
   const summaryA = a.getByRole('dialog', { name: 'Session complete' });
@@ -95,6 +96,7 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
     await expect(summaryA.getByText('Coming back is what counts.')).toHaveCount(0);
     await expect.poll(async () => (await fsList(`circles/${code}/weeks`)).map((w) => [w.sessionsDone, (w.countedSessions || []).length]))
       .toEqual([[1, 1]]);
+    await expect.poll(async () => (await fsGet(`circles/${code}`)).phase, { timeout: 10_000 }).toBe('idle');
   });
 
   await test.step('the evening check-in completes the day\'s wheel', async () => {
