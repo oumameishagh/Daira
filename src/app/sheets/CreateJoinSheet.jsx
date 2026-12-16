@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { BottomSheet, Button, CodeInput, SegmentedControl, Stepper, TextField, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
 import { CircleError, createCircle, joinCircle } from '../../firebase/api.js';
+import { CIRCLE_NAME_MAX, cleanName } from '../../lib/names.js';
 import { getUser } from '../../lib/prefs.js';
 import { navigate } from '../../router.jsx';
 import { shareText } from '../share.js';
 
-const NAME_MAX = 24;
 const reason = (e) => (e instanceof CircleError ? e.key : 'net_err');
 
 function ErrorLine({ children }) {
@@ -26,7 +26,7 @@ function CreateForm({ t, user, hidden, onCreated }) {
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
-    const clean = name.trim().replace(/\s+/g, ' ');
+    const clean = cleanName(name, CIRCLE_NAME_MAX);
     if (!clean) { setNameErr(true); return; }
     setBusy(true);
     setErr(null);
@@ -42,7 +42,7 @@ function CreateForm({ t, user, hidden, onCreated }) {
   return (
     <form className="sheet-form" onSubmit={submit} noValidate hidden={hidden} aria-busy={busy || undefined}>
       <TextField
-        label={t('circle_name')} value={name} maxLength={NAME_MAX} autoComplete="off"
+        label={t('circle_name')} value={name} maxLength={CIRCLE_NAME_MAX} autoComplete="off"
         error={nameErr ? t('circle_name_err') : null}
         onChange={(e) => { setName(e.target.value); if (nameErr) setNameErr(false); }}
       />

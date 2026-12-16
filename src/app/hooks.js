@@ -98,9 +98,3 @@ export function useNow(ms = 60000) {
   }, [ms]);
   return now;
 }
-
-/* First letter of a name, for avatars and member clusters (works for Arabic and accented names). */
-export function initialOf(name) {
-  const first = Array.from(String(name || '').trim())[0] || '·';
-  return first.toLocaleUpperCase();
-}

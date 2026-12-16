@@ -14,7 +14,8 @@ import { sessionState } from '../../lib/session.js';
 import { isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
 import { PATTERNS, cleanGoals, patternOf } from '../goals.js';
-import { initialOf, useCollection, useDocData, useSessionNow, useWidth } from '../hooks.js';
+import { useCollection, useDocData, useSessionNow, useWidth } from '../hooks.js';
+import { initialOf } from '../../lib/names.js';
 import { memberStatus } from '../presence.js';
 import { shareText } from '../share.js';
 

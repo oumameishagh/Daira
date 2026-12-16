@@ -5,6 +5,7 @@ import { useT } from '../../i18n/app.js';
 import { LANG_OPTIONS, useLang } from '../../i18n/index.jsx';
 import { ensureSignedIn } from '../../firebase/init.js';
 import { createProfile } from '../../firebase/api.js';
+import { PERSON_NAME_MAX, cleanName } from '../../lib/names.js';
 import { setUser } from '../../lib/prefs.js';
 import { navigate } from '../../router.jsx';
 
@@ -21,7 +22,7 @@ export default function Start() {
   async function onSubmit(e) {
     e.preventDefault();
     if (busy) return;
-    const clean = name.trim().slice(0, 20);
+    const clean = cleanName(name, PERSON_NAME_MAX);
     if (!clean) {
       setNameError(true);
       if (inputRef.current) inputRef.current.focus();
@@ -50,7 +51,7 @@ export default function Start() {
         value={name}
         onChange={(e) => { setName(e.target.value); if (nameError) setNameError(false); }}
         placeholder="Mariam"
-        maxLength={20}
+        maxLength={PERSON_NAME_MAX}
         autoComplete="given-name"
         autoFocus
         required

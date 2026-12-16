@@ -6,11 +6,11 @@ import { useT } from '../../i18n/app.js';
 import { LANG_OPTIONS, useLang } from '../../i18n/index.jsx';
 import { deleteUserData, saveName, saveProfile } from '../../firebase/api.js';
 import { forgetDevice } from '../../firebase/init.js';
+import { PERSON_NAME_MAX, cleanName } from '../../lib/names.js';
 import { clearAll, getUser, isMotionPaused, setMotionPaused, setUser } from '../../lib/prefs.js';
 import { PATTERNS, cleanGoals } from '../goals.js';
 import { useDocData } from '../hooks.js';
 
-const NAME_MAX = 20;
 const PATTERN_OPTIONS = PATTERNS.map((p) => ({ value: p.value, label: p.value }));
 
 /* Name with an Edit button; editing swaps in a field with Save and Cancel (Escape cancels). Focus goes to
@@ -40,7 +40,7 @@ function NameRow({ t, name, onSave }) {
   async function save(e) {
     e.preventDefault();
     if (busy) return;
-    const clean = draft.trim().replace(/\s+/g, ' ');
+    const clean = cleanName(draft, PERSON_NAME_MAX);
     if (!clean) { setErr(true); return; }
     if (clean === name) { setEditing(false); return; }
     setBusy(true);
@@ -66,7 +66,7 @@ function NameRow({ t, name, onSave }) {
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setEditing(false); } }}
     >
       <TextField
-        label={t('name_label')} value={draft} maxLength={NAME_MAX} autoComplete="given-name" ref={inputRef}
+        label={t('name_label')} value={draft} maxLength={PERSON_NAME_MAX} autoComplete="given-name" ref={inputRef}
         error={err ? t('name_err') : null}
         onChange={(e) => { setDraft(e.target.value); if (err) setErr(false); }}
       />
