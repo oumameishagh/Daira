@@ -62,9 +62,15 @@ transactions stay as the cooperative path.
    a new *start*.
 7. **`users/{uid}/**` is unchanged:** owner only, any shape. Scores are computed on the phone because
    they are personal and never compared.
-8. **Deferred to #41, optional:** a *start* may not replace a session still running by the server clock.
-   Today a phone may start before it has measured the server clock. That rule waits until the client
-   handles a refused start (#40) and that client has been live for a while.
+8. **Added in #41 (optional, deploy last):** a *start* may not replace a session still running by the
+   server clock, except in its last five seconds, as for *idle*. A circle whose session cannot be timed
+   (no `startedAt`, an unknown pattern) can still be started over.
+   - Before #40 a phone could start before it had measured the server clock, and treated a refused start
+     as `net_err`. Since #40 it waits up to 3 s for the clock and turns a refused start into joining the
+     running session.
+   - So these rules are deployed only once the #40 client has been live long enough that the owner accepts
+     the rare case left: an older client, from its cache, with a clock several minutes ahead, sees
+     `net_err` instead of joining.
 
 The rules land in #26 (circles), #27 (member documents) and #28 (weeks). One commit each, and the replay
 suite stays green after each.

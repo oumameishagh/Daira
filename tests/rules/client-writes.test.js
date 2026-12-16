@@ -18,9 +18,15 @@ import { randomId } from '../../src/lib/code.js';
 import { isoWeekId } from '../../src/lib/time.js';
 
 // vi.mock is hoisted above the imports, so api.js and clock.js load with both mocks in place.
-const state = vi.hoisted(() => ({ db: null, writes: [], ops: [] }));
+const state = vi.hoisted(() => ({ db: null, writes: [], ops: [], skew: 0 }));
 
 vi.mock('../../src/firebase/init.js', () => ({ fb: () => ({ db: state.db }) }));
+
+// The phone's idea of server time, `skew` ms off (0 unless a test sets it): a phone whose clock is wrong.
+vi.mock('../../src/firebase/clock.js', async (importOriginal) => {
+  const clock = await importOriginal();
+  return { ...clock, serverNow: () => clock.serverNow() + state.skew };
+});
 
 vi.mock('firebase/firestore', async (importOriginal) => {
   const fs = await importOriginal();
@@ -50,7 +56,7 @@ beforeAll(async () => {
     firestore: { rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8') },
   });
 });
-afterEach(() => env.clearFirestore());
+afterEach(() => { state.skew = 0; return env.clearFirestore(); });
 afterAll(() => env.cleanup());
 
 const dbs = new Map();
@@ -206,6 +212,16 @@ describe('circles: sessions', () => {
     expect(sessionId).not.toBe(old);
     await patch(`circles/${code}`, { phase: 'break', startedAt: Timestamp.fromMillis(Date.now() - 2 * 3600000) });
     expect(await allowed('bob', () => startSession(code, PATTERNS.quick))).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it('startSession joins the running session when the rules refuse the start (a phone whose clock is ahead)', async () => {
+    const code = await circleWith('alice', ['bob']);
+    const running = await pastSession(code, PATTERNS['25/5'], 1);
+    await drain();
+    state.db = dbOf('bob');
+    state.skew = 40 * 60000; // bob's phone thinks the session ended ten minutes ago
+    expect(await startSession(code, PATTERNS['50/10'])).toBe(running);
+    expect(await read(`circles/${code}`)).toMatchObject({ sessionId: running, focusMin: 25, breakMin: 5 });
   });
 
   it('enterSession (first time, again, from the background), markLeft and markStatus', async () => {

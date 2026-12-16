@@ -71,7 +71,7 @@ Both work on the deployed `https://` site. On Android Chrome, you can also list 
 | Command | What it checks | Time |
 |---|---|---|
 | `npm test` | 172 unit tests: scoring rules, days and ISO weeks, routes and redirects, that the three language files have the same keys, the dot-field and scene geometry, session timing and turns, the document shapes, and that the landing's chunk never loads Firebase. | ~3 s |
-| `npm run test:rules` | 69 Firestore security-rules tests. 26 of them replay every write the app makes, through the real `src/firebase/api.js`, so a rule change that would refuse the current app fails here. Starts its own Firestore emulator, so stop `npm run emulators` first. | ~20 s |
+| `npm run test:rules` | 72 Firestore security-rules tests. 27 of them replay every write the app makes, through the real `src/firebase/api.js`, so a rule change that would refuse the current app fails here. Starts its own Firestore emulator, so stop `npm run emulators` first. | ~20 s |
 | `npm run test:e2e` | 20 browser tests of the acceptance checklist, against a production build and the emulators. | 2–3 min |
 | `npm run lint` | ESLint: the recommended rules, React's hooks rules, and which folder may import which. | ~10 s |
 | `npm run build && npm run budget` | The landing's JavaScript must stay at or under 35 KB gzipped (React excluded). | a few seconds |
@@ -253,7 +253,7 @@ firebase.json         hosting headers, rewrites, emulator ports
 - Anyone signed in can read a circle (to join it by code), and add themselves while it has fewer than 8 members.
 - A member changes a circle in three ways only:
   - leaving it;
-  - starting a session with one of the three patterns, at the server's time;
+  - starting a session with one of the three patterns, at the server's time, when no session is running;
   - moving its phase forward once the clock has reached it.
 
   Its name, goal and host never change.

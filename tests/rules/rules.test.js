@@ -155,8 +155,24 @@ describe('circles: starting a session', () => {
     await assertSucceeds(updateDoc(a, start({ focusMin: 50, breakMin: 10 })));
   });
 
-  it('rejects a start with a bad id, phase, time or pattern, or with anything else', async () => {
+  it('refuses a start while a session is still running by the server clock (#41)', async () => {
+    const b = doc(db('bob'), 'circles/K7M2');
     await seed('circles/K7M2', circleData(['alice', 'bob'], running()));
+    await assertFails(updateDoc(b, start()));
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ phase: 'break', startedAt: ago(27) })));
+    await assertFails(updateDoc(b, start({ focusMin: 50, breakMin: 10 })));
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ startedAt: ago(29.8) })));
+    await assertFails(updateDoc(b, start()));
+  });
+
+  it('lets a start through in the last five seconds of a session, as for idle', async () => {
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ phase: 'break', startedAt: ago(29.95) })));
+    await assertSucceeds(updateDoc(doc(db('bob'), 'circles/K7M2'), start()));
+  });
+
+  it('rejects a start with a bad id, phase, time or pattern, or with anything else', async () => {
+    // A session that ran out, so that each start below is refused for its own reason only.
+    await seed('circles/K7M2', circleData(['alice', 'bob'], running({ startedAt: ago(200) })));
     const b = doc(db('bob'), 'circles/K7M2');
     await assertFails(updateDoc(b, start({ sessionId: 's1' })));
     await assertFails(updateDoc(b, start({ sessionId: HEX })));

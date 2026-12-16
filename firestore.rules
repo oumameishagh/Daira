@@ -87,7 +87,22 @@ service cloud.firestore {
           && next.sessionId.matches('^[0-9a-f]{16}$')
           && next.sessionId != resource.data.get('sessionId', null)
           && next.startedAt == request.time
-          && validPattern(next.get('focusMin', null), next.get('breakMin', null));
+          && validPattern(next.get('focusMin', null), next.get('breakMin', null))
+          && noLiveSession();
+      }
+
+      // Nothing to replace (#41): no session, one that has run out by the server's clock (five seconds early, as
+      // for idle), or one whose stored fields cannot be timed (an escape for broken data). A start that would
+      // replace a running session is refused; the app then joins that session instead (startSession, #40).
+      function noLiveSession() {
+        let before = resource.data;
+        let startedAt = before.get('startedAt', null);
+        let focusMin = before.get('focusMin', null);
+        let breakMin = before.get('breakMin', null);
+        return before.get('phase', 'idle') == 'idle'
+          || !(startedAt is timestamp)
+          || !validPattern(focusMin, breakMin)
+          || request.time >= startedAt + duration.value(phaseStartMs('idle', focusMin, breakMin), 'ms');
       }
 
       // When `phase` may begin, in ms after the start: the break at the end of focus, idle at the end of the
