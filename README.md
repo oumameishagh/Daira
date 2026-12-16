@@ -11,6 +11,8 @@ It has two parts:
 
 Arabic (right to left), French and English. Built for Ryze Hacks 2026.
 
+**Live: [daira-ryze.web.app](https://daira-ryze.web.app)**
+
 ## Contents
 
 - [Run it on your computer](#run-it-on-your-computer)
@@ -114,17 +116,37 @@ Daira needs only Firebase Hosting, Anonymous sign-in and one Cloud Firestore dat
 
 > **Never enable billing.** A Spark project has no billing account. If the console offers to upgrade to Blaze, decline: nothing in Daira needs it. Firestore's free quota is 50,000 reads, 20,000 writes and 20,000 deletes a day, and 1 GiB of data, far more than a demo uses.
 
-### 1. Create the project (Firebase console)
+Everything below runs from the terminal with the Firebase CLI that comes with the project (`npx firebase`). The console steps are only a fallback.
 
-1. At [console.firebase.google.com](https://console.firebase.google.com/), create a project. Google Analytics is not needed.
-2. **Security → Authentication**: click *Get started*. In **Sign-in method**, enable **Anonymous** and save.
-3. **Databases & Storage → Firestore**: click *Create database*.
-   - Choose **Standard edition** and keep the `(default)` database ID.
-   - Pick a location near your users. It cannot be changed later.
-   - Choose **Production mode**. The real rules come from `firestore.rules` when you deploy.
-4. **Project settings → General → Your apps**: add a **Web** app (`</>`) and register it.
+### 1. Sign in and create the project
 
-### 2. Point the build at your project
+```bash
+npx firebase login                     # or login:add for a second Google account
+npx firebase projects:create your-project --display-name Daira
+```
+
+- **The project ID must be unique** across all of Firebase. If yours is taken, try another.
+- **If the command is refused** because the account has never used Firebase, open [console.firebase.google.com](https://console.firebase.google.com/) once with that account, accept the terms, and run it again.
+- **School and work accounts** may not be allowed to create projects. Then create the project in the console, or use a personal account.
+
+### 2. Web app, database and sign-in
+
+```bash
+npx firebase apps:create web Daira --project your-project
+npx firebase apps:sdkconfig web --project your-project     # prints the config for step 3
+npx firebase firestore:databases:create "(default)" --location eur3 --edition standard --project your-project
+npx firebase deploy --only auth --project your-project      # turns on Anonymous sign-in
+```
+
+- **Database location:** pick one near your users; it cannot be changed later. If `databases:create` says the Cloud Firestore API is not enabled, open the link it prints, enable the API, and run it again.
+- **Anonymous sign-in** comes from the `auth` block in `firebase.json`.
+
+**Console fallback** ([console.firebase.google.com](https://console.firebase.google.com/)):
+- **Security → Authentication → Sign-in method:** enable **Anonymous**.
+- **Databases & Storage → Firestore → Create database:** choose **Standard edition** and **Production mode**.
+- **Project settings → Your apps:** add a **Web** app.
+
+### 3. Point the build at your project
 
 Copy `.env.example` to `.env.local` and fill it in from the web app's config:
 
@@ -138,22 +160,27 @@ VITE_USE_EMULATOR=false
 
 `.env.local` is not committed. `npm run dev` keeps using the emulators even with this file present; only builds use it.
 
-### 3. Build, check and deploy
+### 4. Choose the address
+
+`firebase.json` deploys to the Hosting site `daira-ryze` (`"site": "daira-ryze"`), which is the live Daira at [daira-ryze.web.app](https://daira-ryze.web.app). For your own project, either:
+- create your own site, and put its name in `"site"`:
+
+  ```bash
+  npx firebase hosting:sites:create your-site --project your-project
+  ```
+
+- or remove the `"site"` line to deploy to the project's default site, `https://your-project.web.app`.
+
+### 5. Build, check and deploy
 
 ```bash
 npm run build
 grep -l "your-project" dist/assets/*.js    # prints a file: the build talks to your project
-npx firebase login
 npx firebase deploy --only hosting,firestore --project your-project
 ```
 
 - **Build after `.env.local` exists.** A build made without it talks to the local emulators and will not work once deployed. The `grep` line above catches that.
-- **The deploy publishes** the site, the Firestore rules and the indexes. It prints the address, `https://your-project.web.app`.
-- **If the deploy says the project has no default Hosting site** (new projects no longer get one automatically), create it and deploy again:
-
-  ```bash
-  npx firebase hosting:sites:create your-project --project your-project
-  ```
+- **The deploy publishes** the site, the Firestore rules and the indexes, and prints the site's address.
 
 After a later change, run `npm run build` and the deploy command again. Pages always fetch the newest version first, so the update shows on the next load.
 
