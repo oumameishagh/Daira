@@ -13,9 +13,8 @@ import { getUser } from '../../lib/prefs.js';
 import { sessionEnd, sessionState } from '../../lib/session.js';
 import { dayKey, isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
-import {
-  useClockSettled, useCollection, useDocData, useMyName, useSessionNow, useWakeLock, useWidth,
-} from '../hooks.js';
+import { useClockSettled, useMyName, useSessionNow, useWakeLock, useWidth } from '../hooks.js';
+import { useCircle, useCircleWeek, useMembers } from '../data.js';
 import { circlePeople } from '../presence.js';
 import { hasOpenTally } from '../tally.js';
 import { useCountOnce } from '../session/useCountOnce.js';
@@ -47,10 +46,10 @@ export default function Session({ params }) {
   const uid = user && user.uid;
   const myName = useMyName(uid);
 
-  const circle = useDocData(isCode(code) ? ['circles', code] : null);
+  const circle = useCircle(isCode(code) ? code : null);
   const c = circle.data;
-  const isMember = !!(c && uid && (c.members || []).includes(uid));
-  const members = useCollection(isMember ? ['circles', code, 'members'] : null);
+  const isMember = !!(c && uid && c.members.includes(uid));
+  const members = useMembers(isMember ? code : null);
   const now = useSessionNow(c, 1000);
   const st = sessionState(c, now);
   const clockOk = useClockSettled();
@@ -73,7 +72,7 @@ export default function Session({ params }) {
   if (inSession && c !== lastSessionCircle) setLastSessionCircle(c);
   const sessionCircle = inSession ? c : lastSessionCircle;
   const weekId = sid ? isoWeekId(new Date(sessionEnd(sessionCircle) || now)) : null;
-  const week = useDocData(weekId ? ['circles', code, 'weeks', weekId] : null);
+  const week = useCircleWeek(weekId ? code : null, weekId);
 
   /* The end of this phone's session, once: useSessionTally settles it when it is over (its time ran out, or
      the circle moved on) or for "End session", then the summary opens over the finished ring. */
@@ -81,11 +80,10 @@ export default function Session({ params }) {
   const { done, settle } = useSessionTally({
     sid, uid, code, name: myName, phase: st.phase, sessionCircle, over, onOver: (result) => openSummary(result, true),
   });
-  const people = circlePeople(c, members.docs, { uid, now, session: st, t });
+  const people = circlePeople(c, members.data, { uid, now, session: st, t });
   const order = useTurnOrder(people, st.live);
   usePhaseWriter({ code, uid, sid, sessionId: c && c.sessionId, stored: c && c.phase, target: st.live ? st.phase : 'idle', order });
-  const counted = !!(summary && week.data && Array.isArray(week.data.countedSessions)
-    && week.data.countedSessions.includes(summary.sessionId));
+  const counted = !!(summary && week.data && week.data.countedSessions.includes(summary.sessionId));
   useCountOnce({ code, uid, summary, counted, order });
   useWakeLock(!!sid && !summary);
 

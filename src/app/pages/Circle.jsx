@@ -12,7 +12,8 @@ import { sessionState } from '../../lib/session.js';
 import { isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
 import { DEFAULT_WEEKLY_GOAL, PATTERN_OPTIONS, cleanGoals, patternOf } from '../goals.js';
-import { useCollection, useDocData, useMyName, useSessionNow, useWidth } from '../hooks.js';
+import { useMyName, useSessionNow, useWidth } from '../hooks.js';
+import { useCircle, useCircleWeek, useMembers, useProfile } from '../data.js';
 import { STATUS_WORD, circlePeople } from '../presence.js';
 import { shareText } from '../share.js';
 
@@ -95,13 +96,13 @@ export default function Circle({ params, query }) {
   const uid = user && user.uid;
   const quick = QUICK_ALLOWED && query.get('quick') === '1';
 
-  const circle = useDocData(isCode(code) ? ['circles', code] : null);
+  const circle = useCircle(isCode(code) ? code : null);
   const c = circle.data;
-  const isMember = !!(c && uid && (c.members || []).includes(uid));
-  const members = useCollection(isMember ? ['circles', code, 'members'] : null);
+  const isMember = !!(c && uid && c.members.includes(uid));
+  const members = useMembers(isMember ? code : null);
   const weekId = isoWeekId(new Date());
-  const week = useDocData(isMember ? ['circles', code, 'weeks', weekId] : null);
-  const profile = useDocData(uid ? ['users', uid] : null);
+  const week = useCircleWeek(isMember ? code : null, weekId);
+  const profile = useProfile(uid);
   const [pattern, setPattern] = useState(null); // null: the user's own default, until they pick one here
   const length = patternOf(pattern || cleanGoals(profile.data && profile.data.goals).pattern);
   const myName = useMyName(uid, profile);
@@ -173,7 +174,7 @@ export default function Circle({ params, query }) {
   if (!circle.ready || !c) return <div className="center-block"><Loader label={t('loading')} /></div>;
   if (!isMember && !leaving) return <NotMember t={t} circle={c} code={code} uid={uid} name={myName} />;
 
-  const people = circlePeople(c, members.docs, { uid, now, session: st, t });
+  const people = circlePeople(c, members.data, { uid, now, session: st, t });
   const done = (week.data && week.data.sessionsDone) || 0;
   const goal = c.weeklyGoal || DEFAULT_WEEKLY_GOAL;
   const ringSize = Math.min(340, ringWidth);

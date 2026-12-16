@@ -1,7 +1,6 @@
 /* Small hooks shared by the app pages: my name, visibility on screen, a ticking clock, the wake lock. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { clockMeasured, onClockChange, serverNow } from '../firebase/clock.js';
-import { useCollection, useDocData } from '../firebase/live.js';
 import { useProfile } from './data.js';
 import { getUser, setUser } from '../lib/prefs.js';
 import { sessionState } from '../lib/session.js';
@@ -13,7 +12,7 @@ import { sessionState } from '../lib/session.js';
 export function useMyName(uid, profile) {
   const own = useProfile(uid && !profile ? uid : null);
   const data = (profile || own).data;
-  const saved = data && typeof data.name === 'string' && data.name ? data.name : null;
+  const saved = data && data.name ? data.name : null;
   useEffect(() => {
     const device = getUser();
     if (saved && device && device.uid === uid && device.name !== saved) setUser({ uid, name: saved });
@@ -119,6 +118,3 @@ export function useClockSettled() {
   }, [ok]);
   return ok;
 }
-
-// Until every page reads through app/data.js (#45, #46).
-export { useCollection, useDocData };
