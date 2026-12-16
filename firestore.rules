@@ -4,7 +4,7 @@ rules_version = '2';
 //   users/{uid}/...                 the user's own tree (profile, days, records)
 //   circles/{code}                  name, weeklyGoal, members[], hostId, phase, createdAt,
 //                                   sessionId, startedAt, focusMin, breakMin (once a session started)
-//   circles/{code}/members/{uid}    name, status, leaves, lastSeen
+//   circles/{code}/members/{uid}    name, status, leaves, lastSeen, sessionId
 //   circles/{code}/weeks/{weekId}   sessionsDone, countedSessions[]
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -132,9 +132,26 @@ service cloud.firestore {
 
       // A member document is written only by its own uid, who must be a member once the write is done
       // (so joining can add the uid to `members` and create the member document in one transaction).
+      // It holds only the member fields, each valid when it is written; fields not written are not
+      // checked again, so a document from an older version can still be updated (ADR-001).
       match /members/{memberId} {
+        function validMember(written) {
+          let m = request.resource.data;
+          return written.hasOnly(['name', 'status', 'leaves', 'lastSeen', 'sessionId'])
+            && (!('name' in written) || (m.name is string && m.name.size() >= 1 && m.name.size() <= 20))
+            && (!('status' in written) || m.status in ['idle', 'focus', 'break', 'left'])
+            && (!('leaves' in written) || (m.leaves is int && m.leaves >= 0))
+            && (!('lastSeen' in written) || m.lastSeen == request.time)
+            && (!('sessionId' in written) || (m.sessionId is string && m.sessionId.matches('^[0-9a-f]{16}$')));
+        }
+
+        function isSelf() {
+          return signedIn() && request.auth.uid == memberId && isMemberAfter(code);
+        }
+
         allow read: if isMember(code);
-        allow create, update: if signedIn() && request.auth.uid == memberId && isMemberAfter(code);
+        allow create: if isSelf() && validMember(request.resource.data.keys());
+        allow update: if isSelf() && validMember(request.resource.data.diff(resource.data).affectedKeys());
         allow delete: if signedIn() && request.auth.uid == memberId;
       }
 

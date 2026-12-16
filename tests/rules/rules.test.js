@@ -112,7 +112,7 @@ describe('circles: joining', () => {
     const b = db('bob');
     const batch = writeBatch(b);
     batch.update(doc(b, 'circles/K7M2'), { members: ['alice', 'bob'] });
-    batch.set(doc(b, 'circles/K7M2/members/bob'), { name: 'Bob', status: 'idle', leaves: 0 });
+    batch.set(doc(b, 'circles/K7M2/members/bob'), { name: 'Bob', status: 'idle', leaves: 0, lastSeen: serverTimestamp() });
     await assertSucceeds(batch.commit());
   });
 
@@ -266,13 +266,51 @@ describe('circles: leaving and fixed fields', () => {
 });
 
 describe('member documents', () => {
+  /* A member document as joinCircle and the heartbeats write it. */
+  const fresh = (name) => ({ name, status: 'idle', leaves: 0, lastSeen: serverTimestamp() });
+
   it('can be written only by their own uid, who must be a member', async () => {
     await seed('circles/K7M2', circleData(['alice', 'bob']));
     const a = db('alice');
-    await assertSucceeds(setDoc(doc(a, 'circles/K7M2/members/alice'), { name: 'Alice', status: 'focus', leaves: 0 }));
-    await assertSucceeds(updateDoc(doc(a, 'circles/K7M2/members/alice'), { status: 'left', leaves: 1 }));
-    await assertFails(setDoc(doc(a, 'circles/K7M2/members/bob'), { name: 'Bob', status: 'left' }));
-    await assertFails(setDoc(doc(db('eve'), 'circles/K7M2/members/eve'), { name: 'Eve', status: 'focus' }));
+    await assertSucceeds(setDoc(doc(a, 'circles/K7M2/members/alice'), fresh('Alice')));
+    await assertSucceeds(updateDoc(doc(a, 'circles/K7M2/members/alice'), { status: 'left', leaves: 1, lastSeen: serverTimestamp() }));
+    await assertFails(setDoc(doc(a, 'circles/K7M2/members/bob'), fresh('Bob')));
+    await assertFails(setDoc(doc(db('eve'), 'circles/K7M2/members/eve'), fresh('Eve')));
+  });
+
+  it('can be created with only some of the fields (a heartbeat before the join wrote it)', async () => {
+    await seed('circles/K7M2', circleData(['alice', 'bob']));
+    await assertSucceeds(setDoc(doc(db('alice'), 'circles/K7M2/members/alice'), { lastSeen: serverTimestamp() }));
+    await assertSucceeds(setDoc(doc(db('bob'), 'circles/K7M2/members/bob'), { status: 'idle', name: 'Bob', lastSeen: serverTimestamp() }));
+  });
+
+  it('rejects other fields and invalid values, on create and on update', async () => {
+    await seed('circles/K7M2', circleData(['alice']));
+    const ref = doc(db('alice'), 'circles/K7M2/members/alice');
+    const bad = [
+      { ...fresh('Alice'), role: 'host' },
+      fresh(''),
+      fresh('x'.repeat(21)),
+      fresh(42),
+      { ...fresh('Alice'), status: 'away' },
+      { ...fresh('Alice'), leaves: -1 },
+      { ...fresh('Alice'), leaves: 1.5 },
+      { ...fresh('Alice'), lastSeen: Timestamp.now() },
+      { ...fresh('Alice'), sessionId: 's1' },
+    ];
+    for (const data of bad) await assertFails(setDoc(ref, data));
+    await seed('circles/K7M2/members/alice', { name: 'Alice', status: 'idle', leaves: 0, lastSeen: 1 });
+    for (const data of bad) await assertFails(setDoc(ref, data, { merge: true }));
+    await assertFails(updateDoc(ref, { status: 'away' }));
+    await assertFails(updateDoc(ref, { lastSeen: 5 }));
+  });
+
+  it('checks only the fields a write changes, so older documents stay writable', async () => {
+    await seed('circles/K7M2', circleData(['alice']));
+    await seed('circles/K7M2/members/alice', { name: 'A name longer than twenty', status: 'gone', leaves: 'x', lastSeen: 1 });
+    const ref = doc(db('alice'), 'circles/K7M2/members/alice');
+    await assertSucceeds(setDoc(ref, { status: 'idle', lastSeen: serverTimestamp() }, { merge: true }));
+    await assertSucceeds(setDoc(ref, { name: 'Alice' }, { merge: true }));
   });
 
   it('are readable by members only', async () => {
