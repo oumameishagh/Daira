@@ -7,9 +7,7 @@ const seconds = async (page) => {
   const [m, s] = (await page.locator('.session-time').textContent()).split(':').map(Number);
   return m * 60 + s;
 };
-const clusterOf = (page, initial) => page.locator('.dr-ring-member', {
-  has: page.locator('.dr-cluster-initial', { hasText: new RegExp(`^${initial}$`) }),
-}).locator('.dr-cluster');
+const orbOf = (page, initial) => page.locator('.living-orb', { hasText: new RegExp(`^${initial}$`) });
 const stats = (dialog) => dialog.locator('.summary-stat').evaluateAll((rows) => rows.map((r) => [
   r.querySelector('dt').textContent, r.querySelector('dd').textContent,
 ]));
@@ -45,7 +43,7 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
   let code;
 
   await test.step('A creates a circle, B joins with its code, both see each other live', async () => {
-    await a.locator('.empty-state').getByRole('button', { name: 'Create a circle' }).click();
+    await a.locator('.focus-links').getByRole('button', { name: 'Create a circle' }).click();
     const create = a.getByRole('dialog', { name: 'Create or join a circle' });
     await create.locator('input.dr-input').fill('L3 Réseaux');
     await create.getByRole('button', { name: 'Create a circle' }).click();
@@ -54,7 +52,7 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
     await create.getByRole('button', { name: 'Open the circle' }).click();
     await expect(a).toHaveURL(new RegExp(`/circle/${code}$`));
 
-    await b.locator('.empty-state').getByRole('button', { name: 'Join with a code' }).click();
+    await b.locator('.focus-links').getByRole('button', { name: 'Join with a code' }).click();
     const join = b.getByRole('dialog', { name: 'Create or join a circle' });
     await join.locator('.dr-code-box').first().focus();
     await b.keyboard.type(code);
@@ -63,6 +61,8 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
 
     await expect(a.locator('.member-row .member-name')).toHaveText(['Mariam (you)', 'Sidi']);
     await expect(b.locator('.member-row .member-name')).toHaveText(['Mariam', 'Sidi (you)']);
+    await expect(a.locator('.living-orb')).toHaveCount(2);
+    await expect(b.locator('.living-orb')).toHaveCount(2);
   });
 
   await test.step('Start moves both phones into the session; both timers show the same time', async () => {
@@ -75,15 +75,16 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
     await a.waitForTimeout(1500);
     const [ta, tb] = await Promise.all([seconds(a), seconds(b)]);
     expect(Math.abs(ta - tb)).toBeLessThanOrEqual(1);
+    await a.screenshot({ path: test.info().outputPath('after-session-together.jpg'), type: 'jpeg', quality: 88 });
   });
 
   await test.step('B switches apps: grey on A within 2 s with a toast; coming back restores it', async () => {
     await setVisible(b, false);
-    await expect(clusterOf(a, 'S')).toHaveClass(/is-left/, { timeout: 2000 });
+    await expect(orbOf(a, 'S')).toHaveClass(/is-left/, { timeout: 2000 });
     await expect(a.locator('.dr-toast', { hasText: 'Sidi · out of the circle' })).toBeVisible({ timeout: 2000 });
     expect(await redPixels(a), 'the "left" state is grey, never red').toBe(0);
     await setVisible(b, true);
-    await expect(clusterOf(a, 'S')).toHaveClass(/is-focus/, { timeout: 2000 });
+    await expect(orbOf(a, 'S')).toHaveClass(/is-focus/, { timeout: 2000 });
     await expect(a.locator('.dr-toast', { hasText: 'Sidi · back in the circle' })).toBeVisible({ timeout: 2000 });
   });
 
@@ -134,7 +135,8 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
     await expect(a).toHaveURL(/\/week$/);
     await expect(a.locator('.week-score-value')).toHaveText('3/28');
     await expect(a.locator('.week-best')).toHaveText('Best week 12/28');
-    await expect(a.locator('.week-streak-card .card-title')).toHaveText(/^\d+ balanced days? in a row$/);
+    await expect(a.locator('.week-streak-card .card-title').first()).toHaveText('A streak starts with one balanced day');
+    await expect(a.locator('.week-day.is-recorded .week-day-value')).toHaveText('3/4');
     const challenge = a.locator('.week-section .dr-progress');
     await expect(challenge.locator('.dr-progress-label')).toHaveText('L3 Réseaux');
     await expect(challenge.locator('.dr-progress-value')).toHaveText('1/10');

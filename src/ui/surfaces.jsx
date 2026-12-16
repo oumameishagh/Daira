@@ -1,5 +1,6 @@
 /* Surfaces, ported from Daira-Design-System/components/bundle.js, plus ToastHost and ConfirmSheet. */
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { cx } from './helpers.js';
 import { Button } from './Button.jsx';
 
@@ -36,11 +37,12 @@ export function BottomSheet({ open = true, title, label, onClose, inline, childr
     function onKey(e) {
       if (e.key === 'Escape' && onClose) onClose();
       if (e.key === 'Tab' && sheetRef.current) {
-        const items = [...sheetRef.current.querySelectorAll(FOCUSABLE)].filter((x) => x.getClientRects().length); // skip hidden ones
+        const items = [...sheetRef.current.querySelectorAll(FOCUSABLE)].filter((x) => x.tabIndex >= 0 && x.getClientRects().length);
         if (!items.length) return;
         const first = items[0], last = items[items.length - 1];
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        const active = document.activeElement;
+        if (e.shiftKey && (active === first || active === sheetRef.current)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
       }
     }
     window.addEventListener('keydown', onKey);
@@ -69,10 +71,11 @@ export function BottomSheet({ open = true, title, label, onClose, inline, childr
     </div>
   );
   if (inline) return sheet;
-  return (
+  return createPortal(
     <div className="dr-sheet-scrim" onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
       {sheet}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

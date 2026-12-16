@@ -42,12 +42,13 @@ function jsonSection() {
   };
 }
 
-/* index.html: the hero (scene 1's heading, lines and hint) in the three languages, written into #root with the
+/* index.html: the hero in the three languages, written into #root with the
    landing's own classes, so the first paint shows the text in its final place before any JavaScript runs.
    The inline style in index.html shows only the visitor's language, and only on "/". React replaces it. */
 function prerenderHero() {
   const MARKER = '<!-- pre-hero -->';
   const esc = (str) => str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const icon = (size, path, flip = false) => `<svg class="dr-icon${flip ? ' dr-icon-flip' : ''}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   return {
     name: 'daira-prerender-hero',
     transformIndexHtml(html) {
@@ -56,9 +57,11 @@ function prerenderHero() {
         const file = new URL(`./src/i18n/${lang}.json`, import.meta.url);
         const t = JSON.parse(readFileSync(file, 'utf8')).landing;
         return `<div class="landing pre-hero" lang="${lang}"><main><section class="scene scene-1"><div class="scene-frame">`
-          + `<div class="scene-text"><h1>${esc(t.h1)}</h1><p>${esc(t.hero_sub)}</p>`
-          + `<p class="hero-complete" aria-hidden="true">${esc(t.complete)}</p></div><p class="hero-hint">${esc(t.hint)}</p>`
-          + '</div></section></main></div>';
+          + `<div class="scene-text hero-copy"><span class="hero-kicker">${esc(t.hero_kicker)}</span><h1>${esc(t.h1)} <em>${esc(t.hero_accent)}</em></h1><p>${esc(t.hero_sub)}</p>`
+          + `<div class="hero-actions"><a class="dr-btn dr-btn-primary" href="/start?create=1"><span>${esc(t.hero_cta)} ${icon(18, 'M5 12h14m-6 6l6-6-6-6', true)}</span></a>`
+          + `<a class="dr-btn dr-btn-text" href="/demo">${icon(20, 'M7 4l13 8-13 8z')}<span>${esc(t.hero_demo)}</span></a></div></div>`
+          + `<div class="hero-panel"><div class="hero-panel-head"><p>${esc(t.living_title)}</p><span>${esc(t.living_static)}</span></div><div class="hero-orbit"><div class="orbit-guides"></div></div>`
+          + '<div class="hero-panel-foot"></div></div></div></section></main></div>';
       });
       return html.replace(MARKER, blocks.join(''));
     },
@@ -74,7 +77,7 @@ function serviceWorker() {
     name: 'daira-service-worker',
     apply: 'build',
     generateBundle(_, bundle) {
-      const assets = Object.keys(bundle).filter((f) => /^assets\/.+\.(js|css)$/.test(f)).sort().map((f) => '/' + f);
+      const assets = Object.keys(bundle).filter((f) => /^assets\/.+\.(js|css|woff2)$/.test(f)).sort().map((f) => '/' + f);
       const id = createHash('sha256').update(assets.join('\n')).digest('hex').slice(0, 10);
       const source = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8');
       if (!source.includes(MARKER)) this.error('src/sw.js: the BUILD line was not found');

@@ -9,7 +9,7 @@ test('the dots canvas is there, behind real text', async ({ page }) => {
   await expect(canvas).toBeAttached();
   await expect(canvas).toHaveAttribute('aria-hidden', 'true');
   expect(await canvas.evaluate((c) => c.width > 0 && c.height > 0)).toBe(true);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Be still.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Put your phone down. Find your focus.');
   await expect(page.getByRole('link', { name: 'Open Daira' }).first()).toHaveAttribute('href', '/start');
   await expect(scenes(page)).toHaveCount(5);
   expect(await redPixels(page)).toBe(0);
@@ -19,7 +19,8 @@ test('the hero text is in the page itself, before any JavaScript', async ({ page
   expectFailures(page);
   await page.route('**/assets/*.js', (route) => route.abort());
   await page.goto('/');
-  await expect(page.locator('.pre-hero h1').filter({ visible: true })).toHaveText('Be still.');
+  await expect(page.locator('.pre-hero h1').filter({ visible: true })).toHaveText('Put your phone down. Find your focus.');
+  await expect(page.locator('.pre-hero').filter({ visible: true }).getByRole('link', { name: 'Create your first circle' })).toHaveAttribute('href', '/start?create=1');
   await expect(page.locator('.pre-hero').filter({ visible: true })).toHaveCount(1);
 });
 
@@ -44,7 +45,7 @@ for (const [label, prepare] of [
 }
 
 for (const lang of ['en', 'fr', 'ar']) {
-  test(`375 px, ${lang}: nothing overflows sideways and the text sits under the shape`, async ({ page }) => {
+  test(`375 px, ${lang}: the hero action precedes the circle and sits above the fold`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.addInitScript((l) => localStorage.setItem('daira.lang', l), lang);
     await page.emulateMedia({ reducedMotion: 'reduce' }); // the shapes as SVG, so their place can be measured
@@ -54,12 +55,14 @@ for (const lang of ['en', 'fr', 'ar']) {
       await scenes(page).nth(i).scrollIntoViewIfNeeded();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     }
-    const [ringBottom, textTop] = await page.evaluate(() => {
+    await page.locator('.hero-copy').scrollIntoViewIfNeeded();
+    const [ringTop, textBottom, actionBottom] = await page.evaluate(() => {
       const frame = document.querySelector('.scene-1 .scene-frame');
-      const ring = Math.max(...[...frame.querySelectorAll('.static-shape circle')].map((c) => c.getBoundingClientRect().bottom));
-      return [ring, frame.querySelector('.scene-text').getBoundingClientRect().top];
+      const ring = frame.querySelector('.hero-panel').getBoundingClientRect().top + scrollY;
+      return [ring, frame.querySelector('.scene-text').getBoundingClientRect().bottom + scrollY, frame.querySelector('.hero-actions a').getBoundingClientRect().bottom + scrollY];
     });
-    expect(textTop).toBeGreaterThanOrEqual(ringBottom);
+    expect(ringTop).toBeGreaterThanOrEqual(textBottom);
+    expect(actionBottom).toBeLessThan(667);
   });
 }
 
@@ -68,7 +71,7 @@ test('Arabic mirrors the layout; numbers stay left to right', async ({ page }) =
   await page.getByRole('button', { name: 'العربية' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('اسكُن.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ضع هاتفك جانبًا. واستعد تركيزك.');
   const [logo, cta] = await Promise.all([
     page.locator('.landing-logo').boundingBox(),
     page.locator('.landing-header').getByRole('link', { name: 'افتح Daira' }).boundingBox(),

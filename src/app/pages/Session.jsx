@@ -3,8 +3,10 @@
    tells the others when someone leaves; the Screen Wake Lock keeps the screen on. At the end the visible
    minutes go to the day, a completed session counts once for the circle, and the summary opens here.
    The protocol lives in app/session/ (ADR-004): this page picks the session, composes the hooks and draws. */
-import { memo, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Button, ConfirmSheet, DotRing, Loader, useToast } from '../../ui/index.js';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Button, ConfirmSheet, Icon, Loader, useToast } from '../../ui/index.js';
+import { LivingCircle } from '../../ui/LivingCircle.jsx';
+import { motionPaused } from '../../ui/helpers.js';
 import { useT } from '../../i18n/app.js';
 import { heartbeat } from '../../firebase/api.js';
 import { clockMeasured } from '../../firebase/clock.js';
@@ -13,7 +15,7 @@ import { getUser } from '../../lib/prefs.js';
 import { sessionEnd, sessionState } from '../../lib/session.js';
 import { dayKey, isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
-import { useClockSettled, useMyName, useSessionNow, useWakeLock, useWidth } from '../hooks.js';
+import { useClockSettled, useMyName, useSessionNow, useWakeLock } from '../hooks.js';
 import { useCircle, useCircleWeek, useMembers } from '../data.js';
 import { circlePeople } from '../presence.js';
 import { hasOpenTally } from '../tally.js';
@@ -27,16 +29,6 @@ function mmss(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 }
-
-/* The ring redraws only when a dot lights or a member changes, not with every second of the countdown. */
-const membersKey = (people) => people.map((p) => p.id + p.status + p.initial + p.label).join('|');
-const SessionRing = memo(
-  function SessionRing({ size, dots, phase, progress, members }) {
-    return <DotRing size={size} dots={dots} phase={phase} progress={progress} members={members} memberSize={size < 320 ? 40 : 46} />;
-  },
-  (a, b) => a.size === b.size && a.dots === b.dots && a.phase === b.phase && a.progress === b.progress
-    && membersKey(a.members) === membersKey(b.members),
-);
 
 export default function Session({ params }) {
   const t = useT();
@@ -53,9 +45,14 @@ export default function Session({ params }) {
   const now = useSessionNow(c, 1000);
   const st = sessionState(c, now);
   const clockOk = useClockSettled();
-  const [stageRef, stageWidth] = useWidth(320);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [summary, setSummary] = useState(null);
+  const [celebrating, setCelebrating] = useState(false);
+  useEffect(() => {
+    if (!celebrating) return undefined;
+    const timeout = setTimeout(() => setCelebrating(false), 680);
+    return () => clearTimeout(timeout);
+  }, [celebrating]);
 
   /* The session this page shows, kept once seen: the first one seen live, or the circle's last one if this
      page was in it and reloaded after its end without handling it (its minutes are still to be added). */
@@ -97,6 +94,7 @@ export default function Session({ params }) {
   useEffect(() => { if (isMember && !clockMeasured()) heartbeat(uid, code); }, [isMember, uid, code]);
 
   function openSummary({ at, tally }, natural) {
+    setCelebrating(natural && !motionPaused());
     setSummary({
       natural,
       sessionId: sid,
@@ -128,23 +126,23 @@ export default function Session({ params }) {
   });
   useEffect(() => { if (sid) announce(); }, [statusKey, sid]);
 
-  const focusMin = (c && c.focusMin) || 50;
-  const dots = Math.max(60, Math.round(focusMin * 6)); // one dot per 10 s of focus: 300 for 50 min, 150 for 25
-  const ringSize = Math.min(360, stageWidth);
-
   if (summary) {
     return (
       <div className="session is-done">
-        <div className="session-stage" ref={stageRef}>
-          <div className="session-dial" style={{ inlineSize: ringSize, blockSize: ringSize }}>
-            <SessionRing size={ringSize} dots={dots} phase={summary.phase} progress={summary.progress} members={people} />
-          </div>
+        <header className="session-header">
+          <span>{t('living_title')}</span>
+          <h1>{t(summary.natural ? 'done_title' : 'session_ended')}</h1>
+        </header>
+        <div className="session-stage">
+          <LivingCircle phase={summary.phase} progress={summary.progress} members={people} complete={summary.natural}>
+            <Icon name="check" size={42} />
+          </LivingCircle>
         </div>
-        <SummarySheet
+        {celebrating ? null : <SummarySheet
           uid={uid} summary={summary} weeklyGoal={c && c.weeklyGoal} week={week.ready ? week.data || {} : null}
           onAnother={() => navigate(`/circle/${code}`, { replace: true })}
           onFinish={() => navigate('/home', { replace: true })}
-        />
+        />}
       </div>
     );
   }
@@ -156,16 +154,18 @@ export default function Session({ params }) {
 
   return (
     <div className="session">
+      <header className="session-header">
+        <span>{t('living_title')}</span>
+        <h1><bdi>{c.name}</bdi></h1>
+      </header>
       <p className="session-instruction">{t('phone_down')}</p>
 
-      <div className="session-stage" ref={stageRef}>
-        <div className="session-dial" style={{ inlineSize: ringSize, blockSize: ringSize }}>
-          <SessionRing size={ringSize} dots={dots} phase={st.phase} progress={Math.floor(st.progress * dots) / dots} members={people} />
-          <div className="session-center">
-            <bdi className="session-time" dir="ltr" role="timer">{mmss(remaining)}</bdi>
-            <span className={'session-phase is-' + st.phase}>{t(st.phase)}</span>
-          </div>
-        </div>
+      <div className="session-stage">
+        <LivingCircle phase={st.phase} progress={st.progress} members={people}>
+          <span className="session-sync">{t('living_sync')}</span>
+          <bdi className="session-time" dir="ltr" role="timer">{mmss(remaining)}</bdi>
+          <span className={'session-phase is-' + st.phase}>{t(st.phase)}</span>
+        </LivingCircle>
       </div>
 
       <p className="session-note" aria-live="polite">{st.phase === 'break' ? t('break_text') : ''}</p>

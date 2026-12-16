@@ -4,9 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 export const LANGS = ['ar', 'fr', 'en'];
 export const LANG_OPTIONS = [
-  { value: 'ar', label: 'ع', lang: 'ar' },
-  { value: 'fr', label: 'FR', lang: 'fr' },
-  { value: 'en', label: 'EN', lang: 'en' },
+  { value: 'ar', label: 'ع', name: 'العربية', lang: 'ar' },
+  { value: 'fr', label: 'FR', name: 'Français', lang: 'fr' },
+  { value: 'en', label: 'EN', name: 'English', lang: 'en' },
 ];
 const STORE_KEY = 'daira.lang';
 

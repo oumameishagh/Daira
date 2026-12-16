@@ -5,7 +5,7 @@
    `view` is { w, h, rtl, free }: the frame's size in CSS px, the direction, and on desktop the room beside
    scene 5's text. The SVG is drawn in those px, so the dots keep their size at every width. */
 import {
-  AICHA, BEST_GROWTH, BEST_R, KUFI_METRICS, SUKUN_SHARE, WHEEL_R, WORD,
+  AICHA, BEST_GROWTH, BEST_R, KUFI_METRICS, WHEEL_R, WORD,
   arcSpans, friendsRings, stageOf, wordBox,
 } from './story.js';
 
@@ -41,15 +41,8 @@ function arcPath(cx, cy, R, a0, a1, dir) {
 }
 
 function shape(scene, view) {
-  const { w, h, rtl } = view, st = stageOf(w, h, rtl), { cx, cy, u, m } = st;
+  const { w, h, rtl } = view, st = stageOf(w, h, rtl), { cx, cy, u } = st;
   switch (scene) {
-    case 1: // the ring, formed and filled, with the sukūn at its centre
-      return (
-        <>
-          <Band band="ring" tone="teal" x={cx} y={cy} r={st.base} />
-          <Band band="sukun" tone="ink" x={cx} y={cy} r={SUKUN_SHARE * m} />
-        </>
-      );
     case 2: { // four friends and the shared ring; Aicha has left: grey, drifted out (her label says so)
       const rings = friendsRings(st, rtl, 1);
       return rings.map((c, k) => (k === 4
@@ -91,7 +84,26 @@ function shape(scene, view) {
   }
 }
 
+const orbitDots = Array.from({ length: 420 }, (_, i) => {
+  const angle = i * 2.399963;
+  const spread = Math.sin(i * 12.9898) * Math.sin(i * 4.786) * (8 + 20 * Math.sin(angle - 0.8) ** 2);
+  const radius = i % 13 === 0 ? 15 + spread / 5 : 124 + spread;
+  return {
+    cx: r1(180 + Math.sin(angle) * radius), cy: r1(180 + Math.cos(angle) * radius),
+    r: i % 11 === 0 ? 1.7 : i % 3 === 0 ? 1.2 : 0.8, opacity: 0.25 + (i % 9) / 13,
+  };
+});
+
+function HeroOrbit() {
+  return (
+    <svg className="static-shape hero-static" viewBox="0 0 360 360" aria-hidden="true">
+      {orbitDots.map((dot, i) => <circle key={i} {...dot} />)}
+    </svg>
+  );
+}
+
 export default function StaticShape({ scene, view }) {
+  if (scene === 1) return <HeroOrbit />;
   if (!view || !view.w || !view.h) return null;
   return (
     <svg className="static-shape" width={view.w} height={view.h} viewBox={`0 0 ${view.w} ${view.h}`} aria-hidden="true" focusable="false">

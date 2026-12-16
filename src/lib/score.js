@@ -149,6 +149,7 @@ export function streakNow(records, today) {
 export function weekView({ days = {}, goals = DEFAULT_GOALS, records = {}, today }) {
   const keys = weekKeys(today);
   const soFar = keys.filter((k) => k <= today);
+  const dayStates = keys.map((k) => k > today ? 'upcoming' : hasData(days[k]) ? 'recorded' : 'unrecorded');
   const weekId = isoWeekId(today);
   const score = weekScore(days, keys, goals);
   const best = previousBest(records, weekId);
@@ -160,7 +161,8 @@ export function weekView({ days = {}, goals = DEFAULT_GOALS, records = {}, today
     newBest: best !== null && score > best,
     averages: weekAverages(days, soFar, goals),
     dayScores: keys.map((k) => (k > today ? null : scoreOf(days[k], goals))),
+    dayStates,
     streak: streakNow(records, today),
-    empty: best === null && !soFar.some((k) => hasData(days[k])),
+    empty: best === null && !dayStates.includes('recorded'),
   };
 }

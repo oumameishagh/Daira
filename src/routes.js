@@ -2,6 +2,7 @@
 
 export const ROUTES = [
   { name: 'landing', path: '/' },
+  { name: 'demo', path: '/demo', app: true },
   { name: 'start', path: '/start', app: true },
   { name: 'goals', path: '/goals', app: true, auth: true },
   { name: 'home', path: '/home', app: true, auth: true, tab: 'home' },
@@ -44,7 +45,9 @@ export function redirectFor(path, search, user) {
   const hit = resolve(path);
   if (!hit) return '/';
   const { route } = hit;
-  if (route.name === 'start') return user ? '/home' : null;
+  if (route.name === 'start' && user) {
+    return new URLSearchParams(search).get('create') === '1' ? '/home?create=1' : '/home';
+  }
   if (route.auth && !user) {
     const demo = route.name === 'week' && new URLSearchParams(search).get('demo') === '1';
     return demo ? null : '/start';

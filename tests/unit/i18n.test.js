@@ -47,7 +47,7 @@ describe('i18n files', () => {
       expect(en[section][key], `en.${section}.${key}`).toBe(m[4].trim());
       checked++;
     }
-    expect(checked).toBe(64);
+    expect(checked).toBe(65);
   });
 
   it('never start an error with "Error:"', () => {

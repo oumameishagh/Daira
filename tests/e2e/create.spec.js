@@ -12,7 +12,7 @@ test('a slow creation, tapped again after the wait ran out, makes one circle and
     await route.continue();
   });
 
-  await page.locator('.empty-state').getByRole('button', { name: 'Create a circle' }).click();
+  await page.locator('.focus-links').getByRole('button', { name: 'Create a circle' }).click();
   const sheet = page.getByRole('dialog', { name: 'Create or join a circle' });
   const name = sheet.locator('input.dr-input');
   await name.fill('Révisions');

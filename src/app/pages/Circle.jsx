@@ -1,7 +1,8 @@
 /* Circle /circle/:code (brief §18): the ring of members, this week's challenge, the session length and
    Start. Everyone on this page follows a session that starts while they are here. */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Avatar, Button, Card, CodeChip, ConfirmSheet, DotRing, FieldError, Icon, LiveBadge, Loader, ProgressBar, SegmentedControl, useToast } from '../../ui/index.js';
+import { Avatar, Button, Card, CodeChip, ConfirmSheet, FieldError, Icon, LiveBadge, Loader, ProgressBar, SegmentedControl, useToast } from '../../ui/index.js';
+import { LivingCircle } from '../../ui/LivingCircle.jsx';
 import { useT } from '../../i18n/app.js';
 import { ApiError, heartbeat, joinCircle, leaveCircle, startSession } from '../../firebase/api.js';
 import { serverNow } from '../../firebase/clock.js';
@@ -12,7 +13,7 @@ import { sessionState } from '../../lib/session.js';
 import { isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
 import { DEFAULT_WEEKLY_GOAL, PATTERN_OPTIONS, cleanGoals, patternOf } from '../goals.js';
-import { useMyName, useSessionNow, useWidth } from '../hooks.js';
+import { useMyName, useSessionNow } from '../hooks.js';
 import { useCircle, useCircleWeek, useMembers, useProfile } from '../data.js';
 import { STATUS_WORD, circlePeople } from '../presence.js';
 import { shareText } from '../share.js';
@@ -109,7 +110,6 @@ export default function Circle({ params, query }) {
 
   const now = useSessionNow(c);
   const st = sessionState(c, now);
-  const [ringRef, ringWidth] = useWidth(320);
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -177,7 +177,6 @@ export default function Circle({ params, query }) {
   const people = circlePeople(c, members.data, { uid, now, session: st, t });
   const done = (week.data && week.data.sessionsDone) || 0;
   const goal = c.weeklyGoal || DEFAULT_WEEKLY_GOAL;
-  const ringSize = Math.min(340, ringWidth);
 
   return (
     <div className="circle">
@@ -188,51 +187,54 @@ export default function Circle({ params, query }) {
         <MoreMenu t={t} onLeave={() => setConfirmLeave(true)} />
       </header>
 
-      <div className="circle-ring" ref={ringRef}>
-        <DotRing
-          size={ringSize} dots={300} phase={st.live ? st.phase : 'idle'} progress={st.progress}
-          members={people} memberSize={ringSize < 300 ? 38 : 44}
-        >
-          {st.live ? <span className="circle-ring-phase">{t(st.phase)}</span> : null}
-        </DotRing>
-      </div>
+      <div className="circle-layout">
+        <section className="circle-stage" aria-labelledby="circle-stage-title">
+          <h2 id="circle-stage-title">{t('living_title')}</h2>
+          <LivingCircle phase={st.live ? st.phase : 'idle'} progress={st.progress} members={people}>
+            {st.live ? <span className="session-phase">{t(st.phase)}</span> : <Icon name="users" size={36} />}
+          </LivingCircle>
+          <p>{t('living_lobby')}</p>
+        </section>
+        <div className="circle-details">
+          <Card className="challenge">
+            <p className="challenge-text">{t('this_week', { n: done, goal })}</p>
+            <ProgressBar value={done} max={goal} aria-label={t('this_week', { n: done, goal })} />
+          </Card>
 
-      <Card className="challenge">
-        <p className="challenge-text">{t('this_week', { n: done, goal })}</p>
-        <ProgressBar value={done} max={goal} aria-label={t('this_week', { n: done, goal })} />
-      </Card>
+          {st.live ? (
+            <LiveBadge active className="circle-live">{t('session_live')}</LiveBadge>
+          ) : (
+            <div className="circle-length">
+              <span className="settings-label">{t('session_pattern')}</span>
+              <SegmentedControl options={PATTERN_OPTIONS} value={length.value} onChange={setPattern} label={t('session_pattern')} className="settings-seg" />
+            </div>
+          )}
 
-      {st.live ? (
-        <LiveBadge active className="circle-live">{t('session_live')}</LiveBadge>
-      ) : (
-        <div className="circle-length">
-          <span className="settings-label">{t('session_pattern')}</span>
-          <SegmentedControl options={PATTERN_OPTIONS} value={length.value} onChange={setPattern} label={t('session_pattern')} className="settings-seg" />
+          <div className="circle-cta">
+            {st.live ? (
+              <Button block onClick={() => navigate(`/circle/${code}/session`)}>{t('join_session')}</Button>
+            ) : (
+              <Button block onClick={start} disabled={busy}>{t('start')}</Button>
+            )}
+          </div>
+
+          <section className="circle-members" aria-labelledby="circle-members">
+            <h2 id="circle-members" className="section-title">{t('members')}</h2>
+            <ul className="member-list">
+              {people.map((p) => (
+                <li key={p.id} className="member-row">
+                  <Avatar initial={p.initial} size={36} />
+                  <bdi className="member-name">{p.you ? t('member_you', { name: p.name }) : p.name}</bdi>
+                  <span className={'member-status is-' + p.status}>
+                    <span className="member-status-dot" aria-hidden="true" />
+                    {t(STATUS_WORD[p.status])}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
         </div>
-      )}
-
-      <section className="circle-members" aria-labelledby="circle-members">
-        <h2 id="circle-members" className="section-title">{t('members')}</h2>
-        <ul className="member-list">
-          {people.map((p) => (
-            <li key={p.id} className="member-row">
-              <Avatar initial={p.initial} size={36} />
-              <bdi className="member-name">{p.you ? t('member_you', { name: p.name }) : p.name}</bdi>
-              <span className={'member-status is-' + p.status}>
-                <span className="member-status-dot" aria-hidden="true" />
-                {t(STATUS_WORD[p.status])}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <div className="circle-cta">
-        {st.live ? (
-          <Button block onClick={() => navigate(`/circle/${code}/session`)}>{t('join_session')}</Button>
-        ) : (
-          <Button block onClick={start} disabled={busy}>{t('start')}</Button>
-        )}
       </div>
 
       <ConfirmSheet

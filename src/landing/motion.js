@@ -5,7 +5,7 @@
 
 /* The WebGL2 context the engine draws with. The page asks for it before downloading the engine, so a browser
    that cannot draw never loads it; the engine then gets this same context back. */
-export const GL_ATTRS = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true };
+export const GL_ATTRS = { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true };
 
 export const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 

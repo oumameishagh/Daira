@@ -30,14 +30,24 @@ export function Stepper({ value, defaultValue, onChange, min = 0, max = 10, step
 }
 
 /* Pill segmented choice: 25/5 · 50/10, ع · FR · EN, create · join. */
-export function SegmentedControl({ options = [], value, defaultValue, onChange, label, block, className }) {
+export function SegmentedControl({ options = [], value, defaultValue, onChange, label, block, disabled, className }) {
   const [cur, setCur] = useControllable(value, defaultValue != null ? defaultValue : options[0] && options[0].value, onChange);
+  const selected = Math.max(0, options.findIndex((option) => option.value === cur));
+  function move(e) {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) || disabled) return;
+    e.preventDefault();
+    const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+    const step = { ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1, ArrowUp: -1, ArrowDown: 1 }[e.key];
+    const next = (selected + step + options.length) % options.length;
+    e.currentTarget.children[next]?.focus();
+    setCur(options[next].value);
+  }
   return (
-    <div className={cx('dr-seg', block && 'dr-seg-block', className)} role="radiogroup" aria-label={label}>
-      {options.map((o) => {
+    <div className={cx('dr-seg', block && 'dr-seg-block', className)} role="radiogroup" aria-label={label} onKeyDown={move}>
+      {options.map((o, i) => {
         const on = o.value === cur;
         return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} lang={o.lang} className={cx('dr-seg-opt', on && 'is-on')} onClick={() => setCur(o.value)}>
+          <button key={o.value} type="button" role="radio" aria-checked={on} aria-label={o.name} tabIndex={i === selected ? 0 : -1} disabled={disabled} lang={o.lang} className={cx('dr-seg-opt', on && 'is-on')} onClick={() => setCur(o.value)}>
             <bdi>{o.label}</bdi>
           </button>
         );

@@ -10,7 +10,7 @@ Use these strings exactly. Keys match `src/i18n/{ar,fr,en}.json`. `{name}`, `{n}
 | name_q | بماذا تناديك دائرتك؟ | Comment ton cercle doit-il t'appeler ? | What should your circle call you? |
 | name_err | اكتب اسمك أولًا. | Écris d'abord ton prénom. | Enter your name first. |
 | goals_title | توازنك اليومي | Ton équilibre quotidien | Your daily balance |
-| goals_sub | يمكنك تغييرها في أي وقت. | Tu peux les modifier à tout moment. | You can change these anytime. |
+| goals_sub | اختر إيقاعًا يناسبك. يمكنك تعديل أهدافك في أي وقت. | Choisis un rythme qui te convient. Tu pourras modifier ces objectifs à tout moment. | Choose a rhythm you can come back to. You can adjust these goals anytime. |
 | save | حفظ | Enregistrer | Save |
 | greet_morning | صباح الخير يا {name} | Bonjour {name} | Good morning, {name} |
 | greet_evening | مساء الخير يا {name} | Bonsoir {name} | Good evening, {name} |
@@ -47,7 +47,7 @@ Use these strings exactly. Keys match `src/i18n/{ar,fr,en}.json`. `{name}`, `{n}
 | best | أفضل أسبوع | Meilleure semaine | Best week |
 | new_best | رقم قياسي شخصي جديد | Nouveau record personnel | New personal best |
 | streak | {n} أيام متوازنة متتالية | {n} jours équilibrés d'affilée | {n} balanced days in a row |
-| week_empty | يومك المتوازن الأول يبدأ اليوم. | Ta première journée équilibrée commence aujourd'hui. | Your first balanced day starts today. |
+| week_empty | تتّضح صورة أسبوعك مع جلسات التركيز وتسجيل يومك. | Ta semaine prend forme au fil de tes sessions et de tes bilans du soir. | Your week takes shape as you log focus and reflect on your day. |
 | sample | بيانات تجريبية | Données d'exemple | Sample data |
 | how | كيف يعمل Daira | Comment fonctionne Daira | How Daira works |
 | reset | حذف بياناتي | Supprimer mes données | Delete my data |
@@ -56,20 +56,21 @@ Use these strings exactly. Keys match `src/i18n/{ar,fr,en}.json`. `{name}`, `{n}
 
 | Key | العربية | Français | English |
 |---|---|---|---|
-| h1 | اسكُن. | Reste immobile. | Be still. |
-| hero sub | Daira تجمع الطلاب في دوائر دراسة. الهواتف على الطاولة. حضور بلا ضغط. | Daira réunit les étudiants en cercles d'étude. Téléphones posés. Présents, sans pression. | Daira gathers students into study circles. Phones down. Presence without pressure. |
-| hint | توقّف عن الحركة، وشاهد الدائرة تكتمل. | Arrête de bouger. Regarde le cercle se former. | Stop moving. Watch the circle form. |
-| counter label | سكون | immobile | still |
-| complete | هكذا تبدو جلسة في Daira. | Voilà ce qu'on ressent dans une session Daira. | That is what a Daira session feels like. |
+| h1 | ضع هاتفك جانبًا. | Pose ton téléphone. | Put your phone down. |
+| hero accent | واستعد تركيزك. | Retrouve ta concentration. | Find your focus. |
+| hero sub | ادرس مع أصدقائك، وشاركهم مؤقتًا واحدًا، وخصّص وقتًا للراحة بعيدًا عن المشتتات. | Étudie avec tes amis, partagez le même minuteur et gardez du temps pour souffler. Créez un cercle et laissez les distractions de côté. | Study with friends, share one timer, and make room for rest. Start with a circle and put distractions aside together. |
+| hint | حرّك المؤشر أو المس الشاشة لتتفرّق النقاط، ثم توقّف لتجتمع. | Bouge pour disperser les points, puis arrête-toi pour les rassembler. | Move to scatter the dots. Pause to bring them together. |
+| counter label | سكون | au calme | still |
+| complete | اكتملت الدائرة. | Le cercle s’est reformé. | The circle has come together. |
 | s2 title | لا أحد يدرس وحده. | Personne n'étudie seul. | Nobody studies alone. |
-| s2 text | انضم إلى أصدقائك برمز. مؤقت واحد واستراحة واحدة للجميع. إذا خرج أحد من التطبيق تراه الدائرة، وتنتظره. | Rejoins tes amis avec un code. Un minuteur partagé, une pause partagée. Si quelqu'un quitte l'appli, le cercle le voit, et l'attend. | Join friends with a code. One shared timer, one shared break. If someone leaves the app, the circle sees it, and waits. |
+| s2 text | انضم إلى أصدقائك برمز. شاركوا مؤقّتًا واحدًا، وخذوا استراحة معًا، وتعرّفوا على الحاضرين. | Rejoins tes amis avec un code. Partagez un minuteur, faites une pause ensemble et voyez qui est là. | Join friends with a code. Share a timer, take a break together, and see who’s here. |
 | s2 left | عائشة خرجت من الدائرة | Aïcha a quitté le cercle | Aicha left the circle |
 | s2 back | عادت عائشة | Aïcha est de retour | Aicha is back |
 | s3 title | التوازن، لا الساعات. | L'équilibre, pas les heures. | Balance, not hours. |
 | s3 text | أغلب تطبيقات الإنتاجية تكافئ ساعات أكثر. Daira تقيس الدراسة والاستراحة والنوم والوقت بلا هاتف، وتكافئ التوازن بينها. | La plupart des applis récompensent plus d'heures. Daira mesure l'étude, les pauses, le sommeil et le temps sans téléphone, et récompense l'équilibre. | Most productivity apps reward more hours. Daira measures study, breaks, sleep and phone-free time, and rewards the balance between them. |
 | s3 arcs | دراسة · استراحة · نوم · بلا هاتف | Étude · Pauses · Sommeil · Sans téléphone | Study · Breaks · Sleep · Phone-free |
-| s4 title | نافس نفسك فقط. | Ne rivalise qu'avec toi-même. | Compete only with yourself. |
-| s4 text | لا ترتيب عام. أسبوعك يُقارَن بأفضل أسبوع لك، لا بأحد غيرك. | Pas de classement. Ta semaine est comparée à ta meilleure semaine, à personne d'autre. | No leaderboard. Your week is compared to your best week, and nobody else's. |
+| s4 title | اكتشف إيقاع أسبوعك. | Trouve ton rythme au fil des semaines. | Find your weekly rhythm. |
+| s4 text | شاهد كيف تتوازن الدراسة والاستراحة والنوم والوقت بلا هاتف على مدار أسبوعك. | Vois comment les études, les pauses, le sommeil et le temps sans téléphone s’équilibrent au fil de la semaine. | See how study, rest, sleep and phone-free time fit together across your week. |
 | s4 numbers | أفضل أسبوع 19/28 · هذا الأسبوع 22/28 · مثال | Meilleure semaine 19/28 · Cette semaine 22/28 · Exemple | Best week 19/28 · This week 22/28 · Example |
 | s5 eyebrow | من اللوح إلى الهاتف | De la tablette au téléphone | From the lawh to the phone |
 | s5 text | لقرون، تعلّم طلاب المحاظر في موريتانيا في حلقات حول لوح خشبي: شيء واحد ننظر إليه، بلا إشعارات. Daira تعيد الدائرة. | Pendant des siècles, les élèves des mahadras de Mauritanie ont appris en cercle autour d'une tablette de bois : une seule chose à regarder, aucune notification. Daira ramène le cercle. | For centuries, students in Mauritania's mahadras learned in circles around a wooden tablet: one thing to look at, no notifications. Daira brings the circle back. |

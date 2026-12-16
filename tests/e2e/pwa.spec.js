@@ -19,7 +19,7 @@ test('installable: the manifest, and a service worker that takes the page', asyn
   track(page, errors);
   await page.goto('/');
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
-  expect(manifest).toMatchObject({ name: 'Daira', start_url: '/home', display: 'standalone', background_color: '#F7F3EA', theme_color: '#F7F3EA' });
+  expect(manifest).toMatchObject({ name: 'Daira', start_url: '/home', display: 'standalone', background_color: '#F5F3E9', theme_color: '#F5F3E9' });
   expect(manifest.icons.map((i) => i.purpose).sort()).toEqual(['any', 'maskable']);
   await controlled(page);
   const cdp = await page.context().newCDPSession(page);
@@ -34,7 +34,7 @@ test('offline: the landing opens from the cache; the app, never loaded, says so 
   await cached(page, /\/assets\/field-/);
   await goOffline(page);
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Be still.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Put your phone down. Find your focus.');
   await expect(page.locator('canvas#dots')).toBeAttached();
   await page.goto('/start');
   await expect(page.getByRole('alert')).toContainText('Daira could not load. Check your connection and try again.');

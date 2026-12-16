@@ -9,7 +9,7 @@ import { PERSON_NAME_MAX, cleanName } from '../../lib/names.js';
 import { setUser } from '../../lib/prefs.js';
 import { navigate } from '../../router.jsx';
 
-export default function Start() {
+export default function Start({ query }) {
   const t = useT();
   const { lang, setLang } = useLang();
   const [name, setName] = useState('');
@@ -34,7 +34,7 @@ export default function Start() {
       const user = await ensureSignedIn();
       await createProfile(user.uid, { name: clean, lang });
       setUser({ uid: user.uid, name: clean });
-      navigate('/goals');
+      navigate(query.get('create') === '1' ? '/goals?create=1' : '/goals');
     } catch {
       setNetError(true);
       setBusy(false);
@@ -42,22 +42,29 @@ export default function Start() {
   }
 
   return (
-    <form className="start" onSubmit={onSubmit} noValidate>
-      <FormingRing dots={120} size={80} className="start-ring" />
-      <h1 id={titleId} className="page-title">{t('name_q')}</h1>
+    <form className="start onboarding-card" onSubmit={onSubmit} noValidate aria-busy={busy}>
+      <div className="onboard-top">
+        <span>{t('onboard_step', { n: 1 })}</span>
+        <span className="onboard-progress" data-step="1" aria-hidden="true"><i /><i /></span>
+      </div>
+      <div className="onboard-visual"><FormingRing dots={96} size={76} className="start-ring" /></div>
+      <header className="page-head">
+        <h1 id={titleId} className="page-title">{t('name_q')}</h1>
+        <p className="page-sub">{t('onboard_intro')}</p>
+      </header>
       <TextField
         ref={inputRef}
         aria-labelledby={titleId}
         value={name}
         onChange={(e) => { setName(e.target.value); if (nameError) setNameError(false); }}
-        placeholder="Mariam"
         maxLength={PERSON_NAME_MAX}
         autoComplete="given-name"
+        dir="auto"
         autoFocus
         required
         error={nameError ? t('name_err') : undefined}
       />
-      <SegmentedControl options={LANG_OPTIONS} value={lang} onChange={setLang} label={t('language')} block />
+      <div className="onboard-language"><span>{t('language')}</span><SegmentedControl options={LANG_OPTIONS} value={lang} onChange={setLang} label={t('language')} block /></div>
       <div className="start-actions">
         <Button type="submit" block disabled={busy}>{t('continue')}</Button>
         <FieldError>{netError ? t('net_err') : null}</FieldError>

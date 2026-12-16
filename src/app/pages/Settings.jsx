@@ -87,6 +87,15 @@ function LinkRow({ href, children }) {
   );
 }
 
+function SettingsSection({ title, id, children }) {
+  return (
+    <section className="settings-section" aria-labelledby={id}>
+      <h2 className="section-title" id={id}>{title}</h2>
+      <ul className="settings-group">{children}</ul>
+    </section>
+  );
+}
+
 export default function Settings() {
   const t = useT();
   const { lang, setLang } = useLang();
@@ -143,30 +152,37 @@ export default function Settings() {
 
   return (
     <div className="settings">
-      <h1 className="page-title">{t('tab_settings')}</h1>
+      <header className="page-head">
+        <h1 className="page-title">{t('tab_settings')}</h1>
+        <p className="page-sub">{t('settings_intro')}</p>
+      </header>
 
-      <ul className="settings-group">
-        <li><NameRow t={t} name={name} onSave={rename} /></li>
-        <li className="settings-row">
-          <span className="settings-label">{t('language')}</span>
-          <SegmentedControl options={LANG_OPTIONS} value={lang} onChange={changeLang} label={t('language')} className="settings-seg" />
-        </li>
-        <li><LinkRow href="/goals?from=settings">{t('set_goals')}</LinkRow></li>
-        <li className="settings-row">
-          <span className="settings-label">{t('default_session')}</span>
-          <SegmentedControl options={PATTERN_OPTIONS} value={goals.pattern} onChange={changePattern} label={t('default_session')} className="settings-seg" />
-        </li>
-        <li><Switch label={t('pause_motion')} checked={motionPaused} onChange={changeMotion} className="settings-row" /></li>
-      </ul>
-
-      <ul className="settings-group">
-        <li><LinkRow href="/how">{t('how')}</LinkRow></li>
-        <li>
-          <button type="button" className="settings-row settings-link settings-reset" onClick={() => setConfirming(true)}>
-            <span className="settings-label">{t('reset')}</span>
-          </button>
-        </li>
-      </ul>
+      <div className="settings-layout">
+        <SettingsSection title={t('settings_profile')} id="settings-profile">
+          <li><NameRow t={t} name={name} onSave={rename} /></li>
+          <li className="settings-row">
+            <span className="settings-label">{t('language')}</span>
+            <SegmentedControl options={LANG_OPTIONS} value={lang} onChange={changeLang} label={t('language')} className="settings-seg" />
+          </li>
+        </SettingsSection>
+        <SettingsSection title={t('settings_focus')} id="settings-focus">
+          <li><LinkRow href="/goals?from=settings">{t('set_goals')}</LinkRow></li>
+          <li className="settings-row">
+            <span className="settings-label">{t('default_session')}</span>
+            <SegmentedControl options={PATTERN_OPTIONS} value={goals.pattern} onChange={changePattern} label={t('default_session')} className="settings-seg" disabled={!profile.ready || !!profile.error} />
+          </li>
+          <li><Switch label={t('pause_motion')} checked={motionPaused} onChange={changeMotion} className="settings-row" /></li>
+        </SettingsSection>
+        <SettingsSection title={t('settings_privacy')} id="settings-privacy">
+          <li className="settings-note">{t('settings_privacy_note')}</li>
+          <li><LinkRow href="/how">{t('how')}</LinkRow></li>
+          <li>
+            <button type="button" className="settings-row settings-link settings-reset" onClick={() => setConfirming(true)}>
+              <span className="settings-label">{t('reset')}</span>
+            </button>
+          </li>
+        </SettingsSection>
+      </div>
 
       <footer className="settings-footer">
         <span>{t('version', { v: __APP_VERSION__ })}</span>

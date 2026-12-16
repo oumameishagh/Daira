@@ -59,11 +59,6 @@
 .scene-cta { margin-block-start: var(--space-2); }
 
 /* ---------- scene 1: the reveal line, the counter, the hint ---------- */
-.scene-text .hero-complete {
-  color: var(--primary); font-weight: 500;
-  opacity: 0; transition: opacity var(--duration-reveal) var(--ease-calm);
-}
-.scene-text .hero-complete.is-in { opacity: 1; }
 /* The seconds in the circle, the label under it: "immobile" would not fit in the 48 px phone circle. */
 .still-counter {
   position: absolute; inset-block-start: 96px; inset-inline-end: var(--space-8);
@@ -183,4 +178,112 @@
 @media (max-width: 359px) {
   .landing-header { padding-inline: var(--space-3); }
   .landing-logo .wm { display: none; }
+}
+
+/* The hero keeps the particles inside a dedicated stage. Later scenes use the full canvas. */
+.landing { isolation: isolate; }
+.landing main { z-index: auto; }
+.landing-header {
+  block-size: calc(76px + env(safe-area-inset-top)); inline-size: min(100%, var(--size-shell)); margin-inline: auto;
+  padding-block-start: env(safe-area-inset-top);
+  padding-inline: max(var(--page-inset), var(--safe-inline-start)) max(var(--page-inset), var(--safe-inline-end));
+  gap: clamp(8px, 2vw, 24px);
+}
+.lang-switch { gap: 2px; padding: 3px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); }
+.lang-sep { display: none; }
+.lang-switch button { min-inline-size: 44px; border-radius: var(--radius-pill); }
+.lang-switch button[aria-pressed="true"] { background: var(--mint-soft); text-decoration: none; }
+.landing-header .dr-btn { background: transparent; border-color: var(--ink-20); color: var(--ink); min-block-size: 44px; }
+.landing-header .dr-btn:hover { background: var(--card); }
+.landing[data-hero="true"] .dots-canvas { z-index: 1; clip-path: var(--orbit-clip, inset(50%)); }
+.scene:not(.scene-1) .scene-text { position: relative; z-index: 1; background: var(--paper); }
+.scene:not(.scene-1) .scene-frame { padding-inline-start: var(--page-inset); }
+.scene:not(.scene-1) h2:not(.eyebrow) { font-family: var(--font-display); font-weight: 400; }
+.scene:not(.scene-1) .scene-text:lang(ar) h2:not(.eyebrow) { font-weight: 600; line-height: 1.35; }
+
+.landing .scene-1 { block-size: auto; min-block-size: 0; }
+.landing .scene-1 .scene-frame {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  align-items: center; gap: clamp(24px, 5vw, 76px); inline-size: min(100%, var(--size-shell));
+  block-size: auto; min-block-size: min(810px, 100svh); margin-inline: auto;
+  padding-block: calc(104px + env(safe-area-inset-top)) clamp(32px, 7vh, 76px);
+  padding-inline: max(var(--page-inset), var(--safe-inline-start)) max(var(--page-inset), var(--safe-inline-end));
+}
+.landing .hero-copy { max-inline-size: none; position: relative; z-index: 2; gap: clamp(14px, 2vw, 24px); }
+.hero-kicker {
+  display: flex; align-items: center; gap: 9px; color: var(--primary); font-weight: 600; font-size: 13px;
+  letter-spacing: .095em; text-transform: uppercase;
+}
+.hero-kicker::before { content: ""; inline-size: 9px; block-size: 9px; border: 2px solid currentColor; border-radius: 50%; }
+.hero-kicker:lang(ar) { letter-spacing: 0; }
+.landing .hero-copy h1 {
+  font-family: var(--font-display); font-size: clamp(45px, 5.8vw, 84px);
+  font-weight: 400; letter-spacing: -.062em; line-height: .99; text-wrap: balance;
+}
+.landing .hero-copy h1:lang(ar) { font-weight: 600; letter-spacing: 0; line-height: 1.25; }
+.hero-copy h1 em { display: block; color: var(--primary); font-weight: inherit; }
+.hero-copy h1 em:lang(ar) { font-style: normal; }
+.hero-copy > p { max-inline-size: 34ch; font-size: clamp(16px, 1.55vw, 20px); }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-block-start: 4px; }
+.hero-actions .dr-btn { padding-inline: 16px; }
+.hero-actions .dr-btn-primary > span { display: inline-flex; align-items: center; gap: 6px; }
+.hero-actions .dr-btn-text { color: var(--ink); }
+.hero-panel {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  min-inline-size: 0; aspect-ratio: .99; max-block-size: 565px; border-radius: var(--radius-panel);
+  background: var(--forest-low); color: var(--card); overflow: hidden;
+}
+.hero-panel-head, .hero-panel-foot { position: relative; z-index: 2; padding-inline: clamp(16px, 2.5vw, 30px); }
+.hero-panel-head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px;
+  align-items: center; padding-block: 19px 10px; font-weight: 600;
+}
+.hero-panel-head span { color: var(--mint); font-size: 12px; font-weight: 500; }
+.hero-panel-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 58px; padding-block: 10px 18px; color: var(--mint); font-size: 13px; }
+.hero-orbit { position: relative; display: grid; place-items: center; }
+.orbit-guides {
+  position: absolute; block-size: min(94%, 460px); aspect-ratio: 1; max-inline-size: 94%; border-radius: 50%;
+  border: 1px solid rgba(165, 239, 209, .17);
+  background: radial-gradient(circle, rgba(106, 213, 172, .14), transparent 68%);
+}
+.orbit-guides::before, .orbit-guides::after {
+  content: ""; position: absolute; border: 1px solid rgba(165, 239, 209, .19); border-radius: 50%; inset: 10%;
+}
+.orbit-guides::after { border-style: dashed; inset: 24%; opacity: .56; }
+.hero-orbit .hero-static {
+  position: relative; z-index: auto; inset: auto; block-size: 100%; inline-size: 100%; min-block-size: 0;
+  max-inline-size: 100%; overflow: hidden;
+}
+.hero-orbit .hero-static circle { fill: var(--mint); stroke: none; }
+.hero-panel .still-counter { position: static; display: flex; gap: 6px; inline-size: auto; block-size: auto; border: 0; color: var(--mint); white-space: nowrap; }
+.hero-panel .still-counter span { position: static; color: inherit; font: inherit; }
+.hero-panel-foot .hero-complete.is-in { animation: hero-reveal var(--duration-reveal) var(--ease-calm) backwards; }
+@keyframes hero-reveal { from { opacity: .45; } to { opacity: 1; } }
+.pre-hero .scene-1 { padding-block-start: 0; }
+.pre-hero .orbit-guides::before { border-style: dotted; border-color: var(--mint); }
+@media (max-width: 850px) {
+  .landing .scene-1 .scene-frame { grid-template-columns: minmax(0, 1fr); min-block-size: 0; padding-block: calc(92px + env(safe-area-inset-top)) 24px; }
+  .landing .hero-copy h1 { font-size: clamp(42px, 8vw, 70px); }
+  .landing .hero-copy { gap: 13px; }
+  .hero-panel { aspect-ratio: auto; block-size: clamp(258px, 68vw, 450px); }
+  .hero-panel-head { padding-block: 14px 5px; }
+  .hero-panel-foot { min-block-size: 48px; padding-block: 6px 12px; }
+}
+@media (max-width: 430px) {
+  .landing-header {
+    block-size: calc(64px + env(safe-area-inset-top));
+    padding-inline: max(12px, var(--safe-inline-start)) max(12px, var(--safe-inline-end)); gap: 6px;
+  }
+  .lang-switch button { min-inline-size: 36px; min-block-size: 44px; padding-inline: 4px; }
+  .landing-header .dr-btn { font-size: 13px; padding-inline: 9px; }
+  .landing .scene-1 .scene-frame { padding-block-start: calc(82px + env(safe-area-inset-top)); gap: 19px; }
+  .landing .hero-copy h1 { font-size: clamp(37px, 10.5vw, 45px); }
+  .hero-actions .dr-btn { font-size: 14px; padding-inline: 12px; }
+  .hero-panel { border-radius: 20px; }
+}
+@media (max-width: 359px) {
+  .landing-logo { gap: 5px; font-size: 19px; }
+  .landing-logo svg { inline-size: 28px; block-size: 28px; }
+  .lang-switch { padding: 1px; gap: 0; }
+  .lang-switch button { min-inline-size: 32px; }
 }

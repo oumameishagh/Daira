@@ -23,7 +23,8 @@ export default function SummarySheet({ uid, summary, weeklyGoal, week, onAnother
   const after = summary.natural && !counted ? done + 1 : done;
 
   return (
-    <BottomSheet title={t('done_title')} onClose={onAnother} className="summary-sheet">
+    <BottomSheet title={t(summary.natural ? 'done_title' : 'session_ended')} onClose={onAnother} className="summary-sheet">
+      {summary.natural ? <p className="page-sub summary-intro">{t('living_done')}</p> : null}
       <div className="summary-wheel">
         <MiniWheel values={dayFractions(d, goals)} dots={150} size={112} label={t('day_score', { n: score })}>
           <bdi className="summary-score" aria-hidden="true">{score}/4</bdi>

@@ -1,33 +1,77 @@
-/* Daira tokens, copied from Daira-Design-System/tokens.css (fonts come from Google Fonts, so no @font-face here).
-   One change: --font-mono falls back to IBM Plex Sans Arabic for Arabic text. */
+/* Runtime palette. Category accents mark graphics and always have a text label. */
 :root, [data-theme="paper"] {
-  --paper: #f7f3ea; /* Page background, tab bar, the landing's WebGL clear colour. The ground everything sits on. */
-  --ink: #1e2b3c; /* Text and resting dots on `paper` and `card` (12.9:1 and 14.1:1). Titles, body, initials, the landing's ink dots. */
-  --muted: #5b6678; /* Secondary text on `paper` and `card` (5.2:1, 5.7:1): sub-lines, instruction line, idle labels, inactive tabs. */
-  --primary: #00796b; /* Primary button fill with `on-primary` text (5.3:1), active tab, text buttons, and any text that must read as teal on `paper`/`card` (4.8:1, 5.2:1). */
-  --teal: #00897b; /* Study / focus: lit timer dots, the study arc, member clusters in focus, ring fill, focus ring. Graphic only: 3.9:1 on `paper` passes for dots, icons and text 24px+, never for smaller text (use `primary`). */
-  --wood: #c9a66b; /* The sukūn ring in the logo and decorative hairlines. Decorative only (2.1:1 on `paper`): never text, never a control border. */
-  --amber: #ad7b0c; /* Breaks: the break arc, the ring during the shared break, break clusters. Graphic only (3.4:1 on `paper`), always with the cup icon and a text label in `ink`. */
-  --violet: #6a4ce2; /* Sleep: the sleep arc and the moon icon. 5.1:1 on `paper`, but keep labels in `ink`: colour marks, words explain. */
-  --rose: #d6588f; /* Phone-free time: the phone-free arc and the phone-off icon. Graphic only (3.4:1 on `paper`); labels in `ink`. */
-  --grey: #7d8696; /* Out of the circle: a member who left the app. Graphic only (3.3:1 on `paper`), always with the text label «خارج الدائرة» in `ink`/`muted`. Never red. */
-  --card: #fffdf8; /* Card, bottom sheet, toast and input surface on `paper`, with a `hairline` border. */
-  --primary-hover: #00695c; /* Primary button on hover (200ms). `on-primary` on it is 6.6:1. */
-  --on-primary: #ffffff; /* Text and icons on `primary` and `primary-hover` fills. */
-  --hairline: rgba(30, 43, 60, 0.08); /* 1px card and sheet border (ink at 8%). Decorative: cards are told apart by surface and spacing, not this line. */
-  --ink-70: rgba(30, 43, 60, 0.7); /* Field error text («اكتب اسمك أولًا.») on `paper`/`card` (5.2:1), after a small `grey` dot. */
-  --ink-20: rgba(30, 43, 60, 0.2); /* Secondary button border, idle ring dots, offline members, sheet handle. As the secondary button's border it is the source's value at 1.5:1 on `paper`: the label carries the control, so keep it exact and never use it as the only cue. */
-  --ink-15: rgba(30, 43, 60, 0.15); /* Unlit dots in the timer and wheels, the stillness counter's border, progress-bar track. */
-  --wood-40: rgba(201, 166, 107, 0.4); /* The tab bar's 1px top hairline. */
-  --goal-study: var(--teal); /* Study goal colour (book icon). Alias of `teal`. */
-  --goal-breaks: var(--amber); /* Breaks goal colour (cup icon). Alias of `amber`. */
-  --goal-sleep: var(--violet); /* Sleep goal colour (moon icon). Alias of `violet`. */
-  --goal-phone-free: var(--rose); /* Phone-free goal colour (phone-off icon). Alias of `rose`. */
-  --status-focus: var(--teal); /* Member status: studying in the session. Status dot in toasts («عادت عائشة»). */
-  --status-break: var(--amber); /* Member status: on the shared break. */
-  --status-left: var(--grey); /* Member status: out of the circle (left the app). Grey, drifted 14px outward, with a text label. Never red. */
-  --status-offline: var(--ink-20); /* Member status: not connected. */
-  --glow-cta: 0 0 0 8px rgba(0, 137, 123, 0.15); /* One gentle glow on «افتح Daira» when the dots collapse into the sukūn (scene 5), fading over `duration-form`. The only shadow: cards and sheets have none. */
+  --paper: #f5f3e9;
+  --ink: #192536;
+  --muted: #52615c;
+  --primary: #00796f;
+  --primary-hover: #00635a;
+  --teal: #087f72;
+  --forest: #102e2a;
+  --forest-low: #0d2623;
+  --dark-muted: #b7cfc5;
+  --dark-line: #38564d;
+  --mint: #a5efd1;
+  --mint-soft: #deeee4;
+  --wood: #c5a059;
+  --amber: #9a6d1b;
+  --violet: #7058d1;
+  --rose: #b64374;
+  --grey: #697a79;
+  --card: #fffef9;
+  --on-primary: #fff;
+  --hairline: #dce0d6;
+  --ink-70: #4d5a57;
+  --ink-20: #7d8781;
+  --ink-15: rgba(25, 37, 54, 0.16);
+  --wood-40: rgba(197, 160, 89, 0.4);
+  --goal-study: var(--teal);
+  --goal-breaks: var(--amber);
+  --goal-sleep: var(--violet);
+  --goal-phone-free: var(--rose);
+  --tint-study: #e2efe5;
+  --tint-breaks: #f6ebd4;
+  --tint-sleep: #ede8fb;
+  --tint-phone-free: #f8e7ee;
+  --status-focus: var(--teal);
+  --status-break: var(--amber);
+  --status-left: var(--grey);
+  --status-offline: var(--ink-20);
+  --glow-cta: 0 0 0 8px rgba(0, 121, 111, 0.15);
+  --shadow-sheet: 0 18px 70px rgba(16, 46, 42, 0.15);
+  --scrim: rgba(13, 38, 35, .52);
+  --shadow-orb: 0 0 16px rgba(165, 239, 209, 0.62);
+  --radius-panel: 28px;
+  --space-10: 40px;
+  --size-shell: 1200px;
+  --page-inset: clamp(16px, 4.5vw, 64px);
+  --safe-inline-start: env(safe-area-inset-left, 0px);
+  --safe-inline-end: env(safe-area-inset-right, 0px);
+  --duration-enter: 340ms;
+  --duration-press: 120ms;
+  --font-display: Georgia, "Liberation Serif", serif;
+  --columns-home: minmax(0, 1fr);
+  --columns-circle: minmax(0, 1fr);
+  --columns-week: minmax(0, 1fr);
+  --columns-settings: minmax(0, 1fr);
+  --columns-demo: minmax(0, 1fr);
+}
+:root:lang(ar) { --font-display: var(--font-sans); }
+:root[dir="rtl"] {
+  --safe-inline-start: env(safe-area-inset-right, 0px);
+  --safe-inline-end: env(safe-area-inset-left, 0px);
+}
+@media (min-width: 760px) {
+  :root { --columns-demo: minmax(0, 1.17fr) minmax(0, 1fr); }
+}
+@media (min-width: 860px) {
+  :root {
+    --columns-circle: minmax(0, 1.16fr) minmax(0, 1fr);
+    --columns-week: minmax(0, 1.5fr) minmax(0, 1fr);
+    --columns-settings: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 960px) {
+  :root { --columns-home: minmax(0, 1.48fr) minmax(0, 1fr); }
 }
 :root {
   --space-1: 4px; /* Icon-to-label gap inside chips and badges. */

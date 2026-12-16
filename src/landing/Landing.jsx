@@ -13,6 +13,7 @@ import { SOURCE_URL } from '../lib/links.js';
 import { isMotionPaused, setMotionPaused } from '../lib/prefs.js';
 import { Button } from '../ui/Button.jsx';
 import { Icon } from '../ui/Icon.jsx';
+import { Brand } from '../ui/Brand.jsx';
 import DotField from './DotField.jsx';
 import StaticShape from './StaticScenes.jsx';
 import { fmtStill } from './format.js';
@@ -25,19 +26,8 @@ import '../styles/landing.css';
    cta (where the sukūn sits) and free (room beside the text for the word); scene 1 writes its stillness. */
 const visit = { heroDone: false, keyboardAt: 0, glowed: false, progress: 0, cta: null, free: null, vw: 0 };
 
-const LANG_NAMES = { ar: 'العربية', fr: 'Français', en: 'English' };
 // The same rule as isMobile() in story.js and the mobile block of landing.css.
 const MOBILE = '(max-width: 700px), (max-width: 1023px) and (orientation: portrait)';
-
-/* 28×28: a teal 270° arc from 12 o'clock, round caps, and the wood sukūn inside (brief §5). */
-function Logo() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
-      <path d="M14 3 A11 11 0 1 1 3 14" fill="none" stroke="#00897B" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="14" cy="14" r="3.6" fill="none" stroke="#C9A66B" strokeWidth="1.6" />
-    </svg>
-  );
-}
 
 /* "ع · FR · EN" (brief §4): three buttons, the current one pressed. */
 function LangSwitch({ value, onChange, label }) {
@@ -46,7 +36,7 @@ function LangSwitch({ value, onChange, label }) {
       {LANG_OPTIONS.map((o, i) => (
         <Fragment key={o.value}>
           {i > 0 ? <span className="lang-sep" aria-hidden="true">·</span> : null}
-          <button type="button" lang={o.lang} aria-label={LANG_NAMES[o.value]} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
+          <button type="button" lang={o.lang} aria-label={o.name} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
             {o.label}
           </button>
         </Fragment>
@@ -109,6 +99,8 @@ export default function Landing() {
   }));
   const viewRef = useRef(view);
   useLayoutEffect(() => { viewRef.current = view; }, [view]);
+  const landingRef = useRef(null);
+  const orbitRef = useRef(null);
   const counterRef = useRef(null);
   const shown = useRef('00.0');
   const doneRef = useRef(visit.heroDone);
@@ -117,7 +109,7 @@ export default function Landing() {
   const ctaRef = useRef(null);
   const s5TextRef = useRef(null);
   const measureRef = useRef(null);
-  const prefetch = () => { loadApp(); };
+  const prefetch = () => { loadApp().catch(() => {}); };
   // Static labels go where staticAnchors says, once per change (no frames to move them).
   const placeStatic = () => {
     const v = viewRef.current;
@@ -212,6 +204,8 @@ export default function Landing() {
   useLayoutEffect(() => {
     let raf = 0;
     const mobile = window.matchMedia(MOBILE);
+    const observer = new ResizeObserver(() => schedule());
+    if (orbitRef.current) observer.observe(orbitRef.current);
     const measure = () => {
       raf = 0;
       const y = window.scrollY, vh = window.innerHeight, vw = document.documentElement.clientWidth;
@@ -223,6 +217,11 @@ export default function Landing() {
       const pos = storyPosition(secs, { scrollY: y, vh, docHeight: document.documentElement.scrollHeight });
       visit.progress = pos.progress;
       visit.vw = vw;
+      if (pos.active === 0 && orbitRef.current) {
+        const box = orbitRef.current.getBoundingClientRect();
+        visit.heroBox = box;
+        landingRef.current?.style.setProperty('--orbit-clip', `inset(${box.top}px ${vw - box.right}px ${vh - box.bottom}px ${box.left}px)`);
+      }
       const rtl = document.documentElement.dir === 'rtl';
       const b = ctaRef.current && ctaRef.current.getBoundingClientRect();
       if (b) visit.cta = [rtl ? b.right + 28 : b.left - 28, b.top + b.height / 2];
@@ -248,6 +247,7 @@ export default function Landing() {
     if (fonts && fonts.addEventListener) fonts.addEventListener('loadingdone', schedule);
     return () => {
       cancelAnimationFrame(raf);
+      observer.disconnect();
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
       if (fonts && fonts.removeEventListener) fonts.removeEventListener('loadingdone', schedule);
@@ -262,13 +262,9 @@ export default function Landing() {
   const [bestText, thisText, exampleText] = parts(t('s4_numbers'));
   const thisWeek = splitScore(thisText || '');
   return (
-    <div className={'landing' + (still ? ' is-static' : '')} data-static={reason || undefined}>
+    <div ref={landingRef} className={'landing' + (still ? ' is-static' : '')} data-static={reason || undefined} data-hero={active === 0}>
       <header className="landing-header">
-        <a href="/" className="landing-logo" aria-label={t('home_link')}>
-          <Logo />
-          <span className="wm">Daira</span>
-          <span className="wm-ar" lang="ar">دائرة</span>
-        </a>
+        <Brand className="landing-logo" label={t('home_link')} />
         <LangSwitch value={lang} onChange={setLang} label={t('language')} />
         <Button size="sm" href="/start" onPointerEnter={prefetch} onFocus={prefetch} onPointerDown={prefetch}>{t('cta')}</Button>
       </header>
@@ -280,19 +276,34 @@ export default function Landing() {
       <main>
         <section className="scene scene-1" data-scene="1" aria-labelledby="s1-title">
           <div className="scene-frame">
-            {still ? <StaticShape scene={1} view={view} /> : null}
-            <div className="scene-text">
-              <h1 id="s1-title">{t('h1')}</h1>
+            <div className="scene-text hero-copy">
+              <span className="hero-kicker">{t('hero_kicker')}</span>
+              <h1 id="s1-title">{t('h1')} <em>{t('hero_accent')}</em></h1>
               <p>{t('hero_sub')}</p>
-              <p className={'hero-complete' + (complete ? ' is-in' : '')} aria-hidden={complete ? undefined : 'true'}>{t('complete')}</p>
-            </div>
-            {still ? null : (
-              <div className={'still-counter' + (done ? ' is-done' : '')} role="timer" aria-label={t('counter_label')}>
-                <bdi ref={counterRef}>00.0</bdi>
-                <span aria-hidden="true">{t('counter_label')}</span>
+              <div className="hero-actions">
+                <Button href="/start?create=1" onPointerEnter={prefetch} onFocus={prefetch}>{t('hero_cta')} <Icon name="arrow-forward" size={18} /></Button>
+                <Button href="/demo" variant="text" icon="play">{t('hero_demo')}</Button>
               </div>
-            )}
-            {still ? null : <p className="hero-hint">{t('hint')}</p>}
+            </div>
+            <div className="hero-panel">
+              <div className="hero-panel-head">
+                <p>{t('living_title')}</p>
+                <span>{t(still ? 'living_static' : 'living_preview')}</span>
+              </div>
+              <div className="hero-orbit" ref={orbitRef}>
+                <div className="orbit-guides" aria-hidden="true" />
+                {still ? <StaticShape scene={1} view={view} /> : null}
+              </div>
+              <div className="hero-panel-foot">
+                <p className={'hero-complete' + (complete ? ' is-in' : '')}>{complete ? t('complete') : t('hint')}</p>
+                {still ? null : (
+                  <div className="still-counter" role="timer" aria-label={t('counter_label')}>
+                    <bdi ref={counterRef} dir="ltr">00.0</bdi>
+                    <span aria-hidden="true">{t('counter_label')}</span>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </section>
 

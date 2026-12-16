@@ -5,34 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Daira, study circles, phones down</title>
     <meta name="description" content="Study with friends, phones down. Daira rewards balance, not hours." />
-    <meta name="theme-color" content="#F7F3EA" />
+    <meta name="theme-color" content="#F5F3E9" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Fonts load without blocking the first paint; text shows in the fallback face, then swaps. -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-    <!-- Reem Kufi is only ever used for the word «دائرة», so only those glyphs are requested. -->
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600&text=%D8%AF%D8%A7%D8%A6%D8%B1%D8%A9&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
-    <noscript>
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" />
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600&text=%D8%AF%D8%A7%D8%A6%D8%B1%D8%A9&display=swap" />
-    </noscript>
     <script>
       /* Set language, direction and motion before the first paint so nothing flips after load. */
       (function () {
         var d = document.documentElement, lang = null, still = false;
         try { lang = localStorage.getItem('daira.lang'); still = localStorage.getItem('daira.motion') === 'paused'; } catch (e) {}
+        if (lang !== 'ar' && lang !== 'fr' && lang !== 'en') lang = null;
         if (!lang) { var n = (navigator.language || '').toLowerCase(); lang = n.indexOf('ar') === 0 ? 'ar' : n.indexOf('fr') === 0 ? 'fr' : 'en'; }
         d.lang = lang; d.dir = lang === 'ar' ? 'rtl' : 'ltr';
         if (still) d.setAttribute('data-motion', 'paused');
-        if (location.pathname === '/') {
-          /* The pre-rendered hero's hint shows only if the landing will move: the same rules as
-             systemReason() in src/landing/motion.js, plus the visitor's own pause. */
-          var c = navigator.connection || {}, mq = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)');
-          d.setAttribute('data-pre', lang);
-          if (still || (mq && mq.matches) || c.saveData || /2g$/.test(c.effectiveType || '')) d.setAttribute('data-pre-still', '');
-        }
+        if (location.pathname === '/') d.setAttribute('data-pre', lang);
       })();
     </script>
     <style>
@@ -40,7 +25,6 @@
          without waiting for the JavaScript: only on "/", only in the visitor's language. React replaces it. */
       .pre-hero { display: none; }
       html[data-pre="ar"] .pre-hero[lang="ar"], html[data-pre="fr"] .pre-hero[lang="fr"], html[data-pre="en"] .pre-hero[lang="en"] { display: block; }
-      html[data-pre-still] .pre-hero .hero-hint { display: none; }
     </style>
   </head>
   <body>

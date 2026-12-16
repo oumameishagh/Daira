@@ -34,6 +34,11 @@ describe('weekView', () => {
   it('no dot for days still to come', () => {
     expect(weekView({ today, days: {} }).dayScores).toEqual([0, 0, 0, null, null, null, null]);
   });
+  it('distinguishes a recorded zero from score-only, missing and upcoming days', () => {
+    const v = weekView({ today, days: { '2026-12-14': { score: 0 }, '2026-12-15': { phoneFreeH: 0 } } });
+    expect(v.dayStates).toEqual(['unrecorded', 'recorded', 'unrecorded', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
+    expect(v.dayScores.slice(0, 3)).toEqual([0, 0, 0]);
+  });
   it('uses the stored score of a day when there is one', () => {
     expect(weekView({ today, days: { '2026-12-15': { score: 3 } } }).score).toBe(3);
   });

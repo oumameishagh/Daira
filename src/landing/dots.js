@@ -17,8 +17,9 @@ export const SPARE = 220; // extra dots, hidden until a scene uses them (the com
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 export const COLORS = {
-  paper: hex('#F7F3EA'), ink: hex('#1E2B3C'), teal: hex('#00897B'), wood: hex('#C9A66B'),
-  amber: hex('#AD7B0C'), violet: hex('#6A4CE2'), rose: hex('#D6588F'), grey: hex('#7D8696'),
+  ink: hex('#192536'), teal: hex('#087F72'), wood: hex('#C5A059'),
+  mint: hex('#A5EFD1'), sea: hex('#5EA999'),
+  amber: hex('#9A6D1B'), violet: hex('#7058D1'), rose: hex('#B64374'), grey: hex('#697A79'),
 };
 
 /* How many dots this device gets (brief §8). */
@@ -165,15 +166,14 @@ export function createField(canvas, { count, state = {}, onFrame, onAnchors, onD
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, B, 12);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // premultiplied alpha: ink on paper, never additive
-    const p = COLORS.paper;
-    gl.clearColor(p[0], p[1], p[2], 1);
+    gl.clearColor(0, 0, 0, 0);
   }
   initGL();
 
   /* ---------- size ---------- */
   let scene = null;
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth <= 700 ? 1.5 : 2);
     const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
     if (w === f.w && h === f.h && dpr === f.dpr) return;
     const first = f.w === 1 && f.h === 1;
@@ -351,7 +351,9 @@ export function createField(canvas, { count, state = {}, onFrame, onAnchors, onD
 
   // A lost GPU context (another tab, a driver reset) comes back with nothing in it: rebuild and go on.
   function onLost(e) { e.preventDefault(); stop(); }
-  function onRestored() { initGL(); start(); }
+  function showPage() { if (document.hidden) stop(); else if (!gl.isContextLost()) start(); }
+  function onRestored() { initGL(); showPage(); }
+  document.addEventListener('visibilitychange', showPage);
   canvas.addEventListener('webglcontextlost', onLost);
   canvas.addEventListener('webglcontextrestored', onRestored);
 
@@ -360,6 +362,7 @@ export function createField(canvas, { count, state = {}, onFrame, onAnchors, onD
     if (scene && scene.leave) scene.leave();
     for (const [type, fn] of listeners) window.removeEventListener(type, fn, passive);
     onDir.disconnect();
+    document.removeEventListener('visibilitychange', showPage);
     canvas.removeEventListener('webglcontextlost', onLost);
     canvas.removeEventListener('webglcontextrestored', onRestored);
     const lose = gl.getExtension('WEBGL_lose_context');
@@ -367,6 +370,6 @@ export function createField(canvas, { count, state = {}, onFrame, onAnchors, onD
     gl = null;
   }
 
-  start();
+  showPage();
   return { field: f, setScene, current: () => scene, start, stop, destroy, resize, gl: () => gl };
 }

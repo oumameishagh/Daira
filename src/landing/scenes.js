@@ -132,6 +132,14 @@ export function ring({ color = 'ink', sigma = 6 } = {}) {
 export const MOVING_MS = 120; // a movement keeps loosening the ring this long after its last event
 export const IDLE_MS = 600;
 
+
+function heroStage(f) {
+  const box = f.state.heroBox;
+  if (!box || !box.width || !box.height) return stage(f);
+  const m = Math.min(box.width, box.height);
+  return { cx: box.left + box.width / 2, cy: box.top + box.height / 2, base: m * 0.37, m };
+}
+
 export function hero() {
   const W = wanderer();
   let ang = null, sn = null, cs = null, g = null, suk = null, rg = null;
@@ -155,7 +163,7 @@ export function hero() {
     name: 'hero',
     enter(f) {
       W.enter(f);
-      const n = f.n, { cx, cy, base, m } = stage(f);
+      const n = f.n, { cx, cy, base, m } = heroStage(f);
       ang = new Float32Array(n); sn = new Float32Array(n); cs = new Float32Array(n); g = new Float32Array(n);
       suk = new Uint8Array(n);
       const ringIdx = [], sukIdx = [];
@@ -189,15 +197,20 @@ export function hero() {
       S.still = still; S.fill = fill; S.stillFor = Math.max(0, ago) / 1000;
 
       W.step(f, dt);
-      const { cx, cy, base, m } = stage(f);
+      const { cx, cy, base, m } = heroStage(f);
       const e = easeInOutCubic(still), sigma = 6 * (1 - 0.7 * still), sukR = SUKUN_SHARE * m;
       const dir = f.rtl ? -1 : 1, fillA = fill * TAU, gx = W.x, gy = W.y;
-      const { ink, teal } = COLORS;
+      const { ink, teal } = S.heroBox ? { ink: COLORS.sea, teal: COLORS.mint } : COLORS;
+      const box = S.heroBox;
+      const breath = 1 + (box ? 0.016 * Math.sin(t * 1.45) : 0);
       for (let i = 0; i < f.n; i++) {
-        const rr = suk[i] ? sukR + g[i] * 1.5 : base + g[i] * sigma;
+        const halo = box && f.r ? Math.pow(f.r[i], 6) * base * 0.22 : 0;
+        const rr = (suk[i] ? sukR + g[i] * 1.5 : base + g[i] * (sigma + halo)) * breath;
         const rx = cx + dir * sn[i] * rr, ry = cy - cs[i] * rr;
-        f.tx[i] = gx[i] + (rx - gx[i]) * e;
-        f.ty[i] = gy[i] + (ry - gy[i]) * e;
+        const x = box ? box.left + gx[i] / f.w * box.width : gx[i];
+        const y = box ? box.top + gy[i] / f.h * box.height : gy[i];
+        f.tx[i] = x + (rx - x) * e;
+        f.ty[i] = y + (ry - y) * e;
         const lit = !suk[i] && ang[i] < fillA;
         setColor(f, i, lit ? teal : ink);
         f.tl[i] = lit ? 1 : 0;
@@ -208,7 +221,7 @@ export function hero() {
       // The ripple: like a stone in still water. Spare dots are placed, not sprung; their alpha eases.
       if (rippleAt >= 0) {
         const p = (t - rippleAt) / 1.4;
-        if (p > 1.4) { f.spareOn = false; rippleAt = -1; hideSpare(f); return; }
+        if (p > 1) { f.spareOn = false; rippleAt = -1; hideSpare(f); return; }
         f.spareOn = true;
         const R = base * (1 + 0.6 * easeOutCubic(Math.min(1, p))), out = { x: f.tx, y: f.ty };
         for (let j = 0; j < SPARE; j++) {

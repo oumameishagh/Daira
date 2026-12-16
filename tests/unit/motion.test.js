@@ -19,7 +19,7 @@ describe('static mode: when the system asks for it (brief §26)', () => {
     expect(systemReason({ ...ok, webgl2: false })).toBe('no-webgl2');
   });
   it('the engine and the page ask for the same context', () => {
-    expect(GL_ATTRS).toEqual({ alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true });
+    expect(GL_ATTRS).toEqual({ alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true });
   });
 });
 

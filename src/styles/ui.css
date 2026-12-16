@@ -14,10 +14,12 @@
 .dr-btn {
   font: inherit; font-size: 16px; font-weight: 500; line-height: 1.25;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
-  block-size: var(--size-tap); padding-inline: var(--space-6); border-radius: var(--radius-pill);
-  border: 1px solid transparent; cursor: pointer; white-space: nowrap; box-sizing: border-box;
-  transition: background-color var(--duration-hover) var(--ease-calm), border-color var(--duration-hover) var(--ease-calm);
+  min-block-size: var(--size-tap); padding: 8px var(--space-6); border-radius: var(--radius-pill);
+  border: 1px solid transparent; cursor: pointer; text-align: center; box-sizing: border-box;
+  transition: background-color var(--duration-hover) var(--ease-calm), border-color var(--duration-hover) var(--ease-calm), scale var(--duration-press) var(--ease-calm);
 }
+.dr-btn:active:not(:disabled) { scale: .98; }
+.dr-btn > span { min-inline-size: 0; }
 .dr-btn-primary { background: var(--primary); color: var(--on-primary); }
 .dr-btn-primary:hover { background: var(--primary-hover); }
 .dr-btn-secondary { background: transparent; color: var(--ink); border-color: var(--ink-20); }
@@ -49,6 +51,7 @@
   border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink); cursor: pointer;
 }
 .dr-seg-opt.is-on { background: var(--primary); color: var(--on-primary); }
+.dr-seg-opt:disabled { opacity: .5; cursor: default; }
 .dr-seg-opt bdi { font-family: inherit; }
 
 /* ---------- Fields ---------- */
@@ -87,11 +90,11 @@
 .dr-card-action { font: inherit; inline-size: 100%; cursor: pointer; }
 
 /* ---------- BottomSheet ---------- */
-.dr-sheet-scrim { position: fixed; inset: 0; background: var(--ink-20); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
+.dr-sheet-scrim { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
 .dr-sheet {
   box-sizing: border-box; inline-size: 100%; max-inline-size: var(--size-content); background: var(--card);
   border: 1px solid var(--hairline); border-block-end: 0;
-  border-start-start-radius: var(--radius-card); border-start-end-radius: var(--radius-card);
+  border-start-start-radius: var(--radius-panel); border-start-end-radius: var(--radius-panel); box-shadow: var(--shadow-sheet);
   padding: var(--space-5); padding-block-end: calc(var(--space-5) + env(safe-area-inset-bottom));
 }
 .dr-sheet-handle { display: block; inline-size: 36px; block-size: 4px; margin: 0 auto var(--space-4); border-radius: var(--radius-pill); background: var(--ink-20); }
