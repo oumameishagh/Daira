@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BottomSheet, Button, CodeInput, FieldError, SegmentedControl, Stepper, TextField, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
-import { CircleError, createCircle, joinCircle, online } from '../../firebase/api.js';
+import { ApiError, createCircle, joinCircle, online } from '../../firebase/api.js';
 import { CIRCLE_NAME_MAX, cleanName } from '../../lib/names.js';
 import { getUser } from '../../lib/prefs.js';
 import { useMyName } from '../hooks.js';
@@ -11,7 +11,7 @@ import { navigate } from '../../router.jsx';
 import { DEFAULT_WEEKLY_GOAL, WEEKLY_GOAL_RANGE } from '../goals.js';
 import { shareText } from '../share.js';
 
-const reason = (e) => (e instanceof CircleError ? e.key : 'net_err');
+const reason = (e) => (e instanceof ApiError ? e.key : 'net_err');
 
 /* One circle per creation (ADR-005): when the wait runs out on a slow connection, the creation may still
    go through. Until it ends, the fields stay as they were sent and "Create" waits on that same creation

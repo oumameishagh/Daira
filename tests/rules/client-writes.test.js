@@ -272,7 +272,7 @@ describe('circles: leaving and deleting my data', () => {
   });
 });
 
-describe('errors the UI names (CircleError keys)', () => {
+describe('errors the UI names (ApiError keys)', () => {
   const as = (uid) => { state.db = dbOf(uid); };
 
   it("'no_circle' for a code nobody uses, 'full' for a circle of eight", async () => {
@@ -289,5 +289,19 @@ describe('errors the UI names (CircleError keys)', () => {
     as('eve');
     await expect(startSession(code, PATTERNS['25/5'])).rejects.toMatchObject({ key: 'net_err' });
     await expect(leaveCircle('eve', code)).rejects.toMatchObject({ key: 'net_err' });
+  });
+
+  it("'save_err' for a write to someone else's documents (refused, not merely offline)", async () => {
+    as('eve');
+    await expect(saveProfile('alice', { lang: 'fr' })).rejects.toMatchObject({ key: 'save_err' });
+    await expect(saveCheckin('alice', { sleepH: 7, phoneFreeH: 1 })).rejects.toMatchObject({ key: 'save_err' });
+  });
+
+  it('background commands never throw: a refused phase change or count resolves false', async () => {
+    const code = await circleWith('alice');
+    const sessionId = await pastSession(code, PATTERNS.quick, 1);
+    as('eve');
+    await expect(advancePhase(code, sessionId, 'idle')).resolves.toBe(false);
+    await expect(countSession(code, isoWeekId(new Date()), sessionId)).resolves.toBe(false);
   });
 });

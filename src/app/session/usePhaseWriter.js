@@ -22,7 +22,7 @@ export function usePhaseWriter({ code, uid, sid, sessionId, stored, target, orde
   const measured = useClockMeasured();
   useEffect(() => {
     if (!sid || sessionId !== sid || !measured || target === stored) return undefined;
-    const write = () => advancePhase(code, sid, target).catch(() => { /* the next phone will */ });
+    const write = () => advancePhase(code, sid, target); // never throws: if it fails, the next phone writes
     const wait = turnDelay(order.current, uid);
     if (!wait) { write(); return undefined; }
     const timer = setTimeout(write, wait);

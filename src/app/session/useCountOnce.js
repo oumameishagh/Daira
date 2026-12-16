@@ -17,7 +17,7 @@ export function useCountOnce({ code, uid, summary, counted, order }) {
     if (!weekId) return undefined;
     const count = () => {
       later.current = null;
-      countSession(code, weekId, sessionId).catch(() => { /* the next phone will */ });
+      countSession(code, weekId, sessionId); // never throws: if it fails, the next phone counts
     };
     const wait = turnDelay(order.current, uid);
     if (!wait) { count(); return undefined; }

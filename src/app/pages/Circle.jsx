@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Avatar, Button, Card, CodeChip, ConfirmSheet, DotRing, FieldError, Icon, LiveBadge, Loader, ProgressBar, SegmentedControl, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
-import { CircleError, heartbeat, joinCircle, leaveCircle, startSession } from '../../firebase/api.js';
+import { ApiError, heartbeat, joinCircle, leaveCircle, startSession } from '../../firebase/api.js';
 import { serverNow } from '../../firebase/clock.js';
 import { USE_EMULATOR } from '../../firebase/init.js';
 import { isCode } from '../../lib/code.js';
@@ -73,7 +73,7 @@ function NotMember({ t, circle, code, uid, name }) {
     try {
       await joinCircle(uid, code, name);
     } catch (e) {
-      setErr(e instanceof CircleError ? e.key : 'net_err');
+      setErr(e instanceof ApiError ? e.key : 'net_err');
       setBusy(false);
     }
   }
@@ -146,7 +146,7 @@ export default function Circle({ params, query }) {
       await startSession(code, quick ? QUICK : { focusMin: length.focusMin, breakMin: length.breakMin });
       navigate(`/circle/${code}/session`); // ours, or the one someone started a moment before
     } catch (e) {
-      toast(t(e instanceof CircleError ? e.key : 'net_err'), 'left');
+      toast(t(e instanceof ApiError ? e.key : 'net_err'), 'left');
       setBusy(false);
     }
   }
