@@ -1,18 +1,21 @@
 /* Session /circle/:code/session (brief §19), full screen. The timer is worked out from the circle's
    startedAt at server time, never counted locally, so every phone shows the same time. Page Visibility
    tells the others when someone leaves; the Screen Wake Lock keeps the screen on. At the end the visible
-   minutes go to the day, a completed session counts once for the circle, and the summary opens here. */
-import { useEffect, useMemo, useRef, useState } from 'react';
+   minutes go to the day, a completed session counts once for the circle, and the summary opens here.
+   The protocol lives in app/session/ (ADR-004): this page picks the session, composes the hooks and draws. */
+import { memo, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button, ConfirmSheet, DotRing, Loader, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
 import { heartbeat } from '../../firebase/api.js';
-import { clockMeasured, onClockChange } from '../../firebase/clock.js';
+import { clockMeasured } from '../../firebase/clock.js';
 import { isCode } from '../../lib/code.js';
 import { getUser } from '../../lib/prefs.js';
 import { sessionEnd, sessionState } from '../../lib/session.js';
 import { dayKey, isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
-import { useCollection, useDocData, useMyName, useSessionNow, useWidth } from '../hooks.js';
+import {
+  useClockSettled, useCollection, useDocData, useMyName, useSessionNow, useWakeLock, useWidth,
+} from '../hooks.js';
 import { circlePeople } from '../presence.js';
 import { hasOpenTally } from '../tally.js';
 import { useCountOnce } from '../session/useCountOnce.js';
@@ -26,44 +29,15 @@ function mmss(ms) {
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 }
 
-/* Keep the screen on while `active`, asking again each time the page comes back (the browser drops the
-   lock when the page is hidden). Not available over plain http (LAN testing): the screen may then sleep. */
-function useWakeLock(active) {
-  useEffect(() => {
-    if (!active || !navigator.wakeLock) return undefined;
-    let lock = null;
-    let stopped = false;
-    async function request() {
-      if (document.visibilityState !== 'visible') return;
-      try {
-        const l = await navigator.wakeLock.request('screen');
-        if (stopped) l.release().catch(() => {});
-        else lock = l;
-      } catch { /* refused (battery saver, permissions): nothing else to do */ }
-    }
-    request();
-    const onShow = () => { if (document.visibilityState === 'visible') request(); };
-    document.addEventListener('visibilitychange', onShow);
-    return () => {
-      stopped = true;
-      document.removeEventListener('visibilitychange', onShow);
-      if (lock) lock.release().catch(() => {});
-    };
-  }, [active]);
-}
-
-/* True once this phone's clock offset is measured, or after 4 s without an answer (offline). Until then
-   a phone whose clock is wrong must not conclude the session is over. */
-function useClockSettled() {
-  const [ok, setOk] = useState(clockMeasured);
-  useEffect(() => {
-    if (ok) return undefined;
-    const off = onClockChange(() => setOk(true));
-    const id = setTimeout(() => setOk(true), 4000);
-    return () => { off(); clearTimeout(id); };
-  }, [ok]);
-  return ok;
-}
+/* The ring redraws only when a dot lights or a member changes, not with every second of the countdown. */
+const membersKey = (people) => people.map((p) => p.id + p.status + p.initial + p.label).join('|');
+const SessionRing = memo(
+  function SessionRing({ size, dots, phase, progress, members }) {
+    return <DotRing size={size} dots={dots} phase={phase} progress={progress} members={members} memberSize={size < 320 ? 40 : 46} />;
+  },
+  (a, b) => a.size === b.size && a.dots === b.dots && a.phase === b.phase && a.progress === b.progress
+    && membersKey(a.members) === membersKey(b.members),
+);
 
 export default function Session({ params }) {
   const t = useT();
@@ -84,23 +58,36 @@ export default function Session({ params }) {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [summary, setSummary] = useState(null);
 
-  /* The session this page shows: the first one seen live, or the circle's last one if this page was in it
-     and reloaded after its end without handling it (its minutes are still to be added). */
+  /* The session this page shows, kept once seen: the first one seen live, or the circle's last one if this
+     page was in it and reloaded after its end without handling it (its minutes are still to be added). */
   const pending = !!(clockOk && c && !st.live && c.sessionId && hasOpenTally(c.sessionId));
-  const [sid, setSid] = useState(null);
-  useEffect(() => {
-    if (sid) return;
-    if (st.live) setSid(st.sessionId);
-    else if (pending) setSid(c.sessionId);
-  }, [st.live, st.sessionId, sid, pending]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [adopted, setAdopted] = useState(null);
+  const sid = adopted || (st.live ? st.sessionId : pending ? c.sessionId : null);
+  if (sid && !adopted) setAdopted(sid);
 
-  const sessionCircle = useRef(null); // the circle as it was during this page's session
-  if (c && sid && c.sessionId === sid) sessionCircle.current = c;
-  // The week the session counts for: the week of its own end, so every phone picks the same one. Listened
-  // to from the start, so the summary's circle progress is there the moment it opens.
-  const weekId = sid ? isoWeekId(new Date(sessionEnd(sessionCircle.current) || Date.now())) : null;
+  /* The circle as it was during this session, kept when the circle moves on: its times split the minutes
+     and name the week. The week is that of the session's own end, so every phone counts the same one;
+     listened to from the start, so the summary's circle progress is there the moment it opens. */
+  const [lastSessionCircle, setLastSessionCircle] = useState(null);
+  const inSession = !!(c && sid && c.sessionId === sid);
+  if (inSession && c !== lastSessionCircle) setLastSessionCircle(c);
+  const sessionCircle = inSession ? c : lastSessionCircle;
+  const weekId = sid ? isoWeekId(new Date(sessionEnd(sessionCircle) || now)) : null;
   const week = useDocData(weekId ? ['circles', code, 'weeks', weekId] : null);
-  const { done, settle } = useSessionTally({ sid, uid, code, name: myName, phase: st.phase, sessionCircle: sessionCircle.current });
+
+  /* The end of this phone's session, once: useSessionTally settles it when it is over (its time ran out, or
+     the circle moved on) or for "End session", then the summary opens over the finished ring. */
+  const over = !!(sid && clockOk && (!st.live || st.sessionId !== sid));
+  const { done, settle } = useSessionTally({
+    sid, uid, code, name: myName, phase: st.phase, sessionCircle, over, onOver: (result) => openSummary(result, true),
+  });
+  const people = circlePeople(c, members.docs, { uid, now, session: st, t });
+  const order = useTurnOrder(people, st.live);
+  usePhaseWriter({ code, uid, sid, sessionId: c && c.sessionId, stored: c && c.phase, target: st.live ? st.phase : 'idle', order });
+  const counted = !!(summary && week.data && Array.isArray(week.data.countedSessions)
+    && week.data.countedSessions.includes(summary.sessionId));
+  useCountOnce({ code, uid, summary, counted, order });
+  useWakeLock(!!sid && !summary);
 
   /* Nothing to show (not a member, or no session running once the clock is trusted): back to the circle. */
   useEffect(() => {
@@ -111,17 +98,7 @@ export default function Session({ params }) {
   /* Opened directly (not from the circle page): measure the clock before anything else. */
   useEffect(() => { if (isMember && !clockMeasured()) heartbeat(uid, code); }, [isMember, uid, code]);
 
-  useWakeLock(!!sid && !summary);
-
-  const people = circlePeople(c, members.docs, { uid, now, session: st, t });
-  const order = useTurnOrder(people, st.live);
-  usePhaseWriter({ code, uid, sid, sessionId: c && c.sessionId, stored: c && c.phase, target: st.live ? st.phase : 'idle', order });
-
-  /* The end of this phone's session, once (useSessionTally settles it), then the summary opens over the
-     finished ring. `natural` when the session ran out; false for "End session". */
-  function finish(natural) {
-    if (done.current) return;
-    const { at, tally } = settle();
+  function openSummary({ at, tally }, natural) {
     setSummary({
       natural,
       sessionId: sid,
@@ -133,17 +110,15 @@ export default function Session({ params }) {
       progress: natural || !st.live ? 1 : st.progress,
     });
   }
-
-  /* The session is over: its time ran out (or the circle moved on). */
-  useEffect(() => {
-    if (sid && clockOk && (!st.live || st.sessionId !== sid)) finish(true);
-  }, [sid, clockOk, st.live, st.sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
+  function endSession() {
+    setConfirmEnd(false);
+    if (!done.current) openSummary(settle(), false);
+  }
 
   /* Toasts when someone else leaves or comes back. */
   const statusKey = people.map((p) => p.id + ':' + p.status).join('|');
   const prevStatus = useRef(null);
-  useEffect(() => {
-    if (!sid) return;
+  const announce = useEffectEvent(() => {
     const prev = prevStatus.current;
     prevStatus.current = Object.fromEntries(people.map((p) => [p.id, p.status]));
     if (!prev || done.current) return;
@@ -152,33 +127,19 @@ export default function Session({ params }) {
       if (prev[p.id] !== 'left' && p.status === 'left') toast(t('left_toast', { name: p.name }), 'left');
       if (prev[p.id] === 'left' && (p.status === 'focus' || p.status === 'break')) toast(t('back_toast', { name: p.name }), 'focus');
     }
-  }, [statusKey, sid]); // eslint-disable-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => { if (sid) announce(); }, [statusKey, sid]);
 
-  const counted = !!(summary && week.data && Array.isArray(week.data.countedSessions)
-    && week.data.countedSessions.includes(summary.sessionId));
-  useCountOnce({ code, uid, summary, counted, order });
-
-  /* The ring redraws only when a dot lights or a member changes, not with every second of the countdown. */
   const focusMin = (c && c.focusMin) || 50;
   const dots = Math.max(60, Math.round(focusMin * 6)); // one dot per 10 s of focus: 300 for 50 min, 150 for 25
-  const lit = Math.floor(st.progress * dots);
   const ringSize = Math.min(360, stageWidth);
-  const ringPhase = st.live ? st.phase : 'idle';
-  const membersKey = people.map((p) => p.id + p.status + p.initial + p.label).join('|');
-  const ring = useMemo(
-    () => <DotRing size={ringSize} dots={dots} phase={ringPhase} progress={lit / dots} members={people} memberSize={ringSize < 320 ? 40 : 46} />,
-    [ringSize, dots, ringPhase, lit, membersKey], // eslint-disable-line react-hooks/exhaustive-deps
-  );
 
   if (summary) {
     return (
       <div className="session is-done">
         <div className="session-stage" ref={stageRef}>
           <div className="session-dial" style={{ inlineSize: ringSize, blockSize: ringSize }}>
-            <DotRing
-              size={ringSize} dots={dots} phase={summary.phase} progress={summary.progress}
-              members={people} memberSize={ringSize < 320 ? 40 : 46}
-            />
+            <SessionRing size={ringSize} dots={dots} phase={summary.phase} progress={summary.progress} members={people} />
           </div>
         </div>
         <SummarySheet
@@ -201,7 +162,7 @@ export default function Session({ params }) {
 
       <div className="session-stage" ref={stageRef}>
         <div className="session-dial" style={{ inlineSize: ringSize, blockSize: ringSize }}>
-          {ring}
+          <SessionRing size={ringSize} dots={dots} phase={st.phase} progress={Math.floor(st.progress * dots) / dots} members={people} />
           <div className="session-center">
             <bdi className="session-time" dir="ltr" role="timer">{mmss(remaining)}</bdi>
             <span className={'session-phase is-' + st.phase}>{t(st.phase)}</span>
@@ -216,7 +177,7 @@ export default function Session({ params }) {
       <ConfirmSheet
         open={confirmEnd} title={t('end_confirm')} text={t('end_confirm_text')}
         confirmLabel={t('end')} cancelLabel={t('cancel')}
-        onConfirm={() => { setConfirmEnd(false); finish(false); }} onCancel={() => setConfirmEnd(false)}
+        onConfirm={endSession} onCancel={() => setConfirmEnd(false)}
       />
     </div>
   );

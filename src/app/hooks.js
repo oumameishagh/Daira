@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { fb } from '../firebase/init.js';
-import { onClockChange, serverNow } from '../firebase/clock.js';
+import { clockMeasured, onClockChange, serverNow } from '../firebase/clock.js';
 import { getUser, setUser } from '../lib/prefs.js';
 import { sessionState } from '../lib/session.js';
 
@@ -125,4 +125,43 @@ export function useNow(ms = 60000) {
     return () => clearInterval(id);
   }, [ms]);
   return now;
+}
+
+/* Keep the screen on while `active`, asking again each time the page comes back (the browser drops the
+   lock when the page is hidden). Not available over plain http (LAN testing): the screen may then sleep. */
+export function useWakeLock(active) {
+  useEffect(() => {
+    if (!active || !navigator.wakeLock) return undefined;
+    let lock = null;
+    let stopped = false;
+    async function request() {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const l = await navigator.wakeLock.request('screen');
+        if (stopped) l.release().catch(() => {});
+        else lock = l;
+      } catch { /* refused (battery saver, permissions): nothing else to do */ }
+    }
+    request();
+    const onShow = () => { if (document.visibilityState === 'visible') request(); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      stopped = true;
+      document.removeEventListener('visibilitychange', onShow);
+      if (lock) lock.release().catch(() => {});
+    };
+  }, [active]);
+}
+
+/* True once this phone's clock offset is measured, or after 4 s without an answer (offline). Until then
+   a phone whose clock is wrong must not conclude the session is over. */
+export function useClockSettled() {
+  const [ok, setOk] = useState(clockMeasured);
+  useEffect(() => {
+    if (ok) return undefined;
+    const off = onClockChange(() => setOk(true));
+    const id = setTimeout(() => setOk(true), 4000);
+    return () => { off(); clearTimeout(id); };
+  }, [ok]);
+  return ok;
 }

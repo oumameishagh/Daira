@@ -31,6 +31,17 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
   const b = await newPhone(browser, errors, 'B', { timezoneId: zone });
   const uidA = await signUp(a, 'Mariam');
   await signUp(b, 'Sidi');
+
+  // Last week as the app keeps it, for My week at the end. Seeded once A's records exist (saving the goals
+  // at sign-up computes them in the background), so that write cannot replace the seed; every later
+  // recompute (the session's minutes, the check-in) reads the records first and keeps last week.
+  await expect.poll(async () => !!(await fsGet(`users/${uidA}/records/main`)), { timeout: 10_000 }).toBe(true);
+  const days = lastWeek(zone);
+  for (const day of days) {
+    await fsPut(`users/${uidA}/days/${day}`, { studyMin: 180, breakMin: 30, sleepH: 8, phoneFreeH: 2, score: 4 });
+  }
+  const lastWeekId = isoWeekId(days[0]);
+  await fsPut(`users/${uidA}/records/main`, { weekScores: { [lastWeekId]: 12 }, bestWeek: 12, bestWeekId: lastWeekId, bestStreak: 3, currentStreak: 0 });
   let code;
 
   await test.step('A creates a circle, B joins with its code, both see each other live', async () => {
@@ -100,12 +111,6 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
   });
 
   await test.step('the evening check-in completes the day\'s wheel', async () => {
-    const days = lastWeek(zone);
-    for (const day of days) {
-      await fsPut(`users/${uidA}/days/${day}`, { studyMin: 180, breakMin: 30, sleepH: 8, phoneFreeH: 2, score: 4 });
-    }
-    const lastWeekId = isoWeekId(days[0]);
-    await fsPut(`users/${uidA}/records/main`, { weekScores: { [lastWeekId]: 12 }, bestWeek: 12, bestWeekId: lastWeekId, bestStreak: 3, currentStreak: 0 });
     await summaryA.getByRole('button', { name: 'Done' }).click();
     await expect(a).toHaveURL(/\/home$/);
     await a.locator('.checkin-card').getByRole('button', { name: 'Answer 2 questions' }).click();

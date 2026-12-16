@@ -37,8 +37,11 @@ export function expectFailures(page, on = true) {
 }
 
 export async function goOffline(page, offline = true) {
-  expectFailures(page, offline);
+  // Back online, errors count again only once the network is: a retry that failed while offline (Firestore
+  // keeps trying) must not be counted against the test.
+  if (offline) expectFailures(page, true);
   await page.context().setOffline(offline);
+  if (!offline) expectFailures(page, false);
 }
 
 /* A phone: its own browser context (own storage, own sign-in), 390 × 844 by default. */

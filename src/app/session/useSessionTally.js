@@ -7,16 +7,17 @@
 
    Returns { done, settle }. settle() ends this phone's session once: the minutes not added yet go to today
    and the member is back to idle; it returns { at, tally } for the summary. `done` (a ref) turns true then,
-   and is shared with the page: after it nothing is counted, marked or announced again. Leaving the page
-   while the session runs (the back button) settles it too, as "End session" does; a reload does not
-   unmount the page, so the count carries on after it. */
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+   and is shared with the page: after it nothing is counted, marked or announced again. The session is
+   settled in three ways: by the page ("End session" calls settle()); here, once `over` (its time ran out,
+   or the circle moved on), then onOver({ at, tally }) tells the page; and on leaving the page while it runs
+   (the back button). A reload does not unmount the page, so the count carries on after it. */
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { addSessionMinutes, enterSession, heartbeat, markLeft, markStatus } from '../../firebase/api.js';
 import { serverNow } from '../../firebase/clock.js';
 import { splitSpan } from '../../lib/session.js';
 import { closeTally, readTally, saveTally } from '../tally.js';
 
-export function useSessionTally({ sid, uid, code, name, phase, sessionCircle }) {
+export function useSessionTally({ sid, uid, code, name, phase, sessionCircle, over, onOver }) {
   const done = useRef(false);
   // The latest phase, session circle and name, for the listeners below (set before any of them can run).
   const latest = useRef({ phase, sessionCircle, name });
@@ -77,6 +78,13 @@ export function useSessionTally({ sid, uid, code, name, phase, sessionCircle }) 
     addSessionMinutes(uid, { studyMin, breakMin }, at).catch(() => { /* saved on the device; the score follows later */ });
     return { at, tally };
   }, [sid, uid, code]);
+
+  // The session is over: settled, then the page opens its summary (declared after the tally effect, so a
+  // page reloaded after the end has reopened its tally before settling it).
+  const announce = useEffectEvent((result) => onOver(result));
+  useEffect(() => {
+    if (over && sid && !done.current) announce(settle());
+  }, [over, sid, settle]);
 
   // Unmounted while the session runs: settled as "End session" would (declared after the tally effect, so
   // its cleanup has flushed the last visible stretch first).

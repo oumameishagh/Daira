@@ -34,10 +34,4 @@ export default defineConfig([
     files: ['tests/e2e/**'],
     rules: { 'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }] },
   },
-  {
-    // Until the session protocol moves into hooks (#36–#39): Session.jsx reads refs while rendering.
-    // Removed by #39, which leaves no exception and no eslint-disable in the file.
-    files: ['src/app/pages/Session.jsx'],
-    rules: { 'react-hooks/refs': 'off', 'react-hooks/purity': 'off', 'react-hooks/set-state-in-effect': 'off' },
-  },
 ]);

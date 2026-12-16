@@ -27,8 +27,10 @@ could be tested without a browser and two phones.
   - `session.js` (already there): `sessionState`, `sessionEnd`, `splitSpan`.
 - **Three hooks in `src/app/session/`:**
   - `useSessionTally`: the tally's lifecycle. It enters the session, counts visible time, marks left and
-    back, beats, and saves to `sessionStorage`. It exposes `settle()` and settles on unmount. It owns the
-    one shared `done` ref.
+    back, beats, and saves to `sessionStorage`. It exposes `settle()` (for "End session"), settles when
+    the session is over and tells the page through `onOver` (an effect event), and settles on unmount. It
+    owns the one shared `done` ref.
+  - `useTurnOrder`: the turn order (below), shared by the two writers.
   - `usePhaseWriter`: writes the phase the clock says has come, when it is this phone's turn.
   - `useCountOnce`: the weekly +1 for a completed session, in the same turns.
 - **Session.jsx only composes** these hooks and renders. `useWakeLock` and `useClockSettled` move to
