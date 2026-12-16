@@ -2,7 +2,8 @@
    Run it after a build (npm run build && npm run budget). It reads the build manifest (dist/.vite/manifest.json,
    which Firebase Hosting does not serve) and counts every chunk the page at / loads:
      - the entry chunk and everything it imports statically;
-     - the lazy chunks the landing loads by itself: dynamic imports of modules under src/landing/ (the dots).
+     - the lazy chunks the landing loads by itself: dynamic imports of modules under src/landing/ (the dots);
+     - the service worker (dist/sw.js), registered once the page has loaded.
    Not counted: React's vendor chunk, and the app's chunks, which load only when the visitor opens the app.
    Sizes are gzip at the default level, in kB of 1000 bytes like Vite's build report (the stricter reading of
    "35 KB"). Exits 1 over budget. */
@@ -39,6 +40,11 @@ function count(key, why) {
   for (const k of chunk.dynamicImports || []) if (k.startsWith('src/landing/')) count(k, 'lazy, landing');
 }
 count(entryKey, 'entry');
+const sw = new URL('sw.js', dist);
+if (existsSync(sw)) {
+  const code = readFileSync(sw);
+  rows.push({ file: 'sw.js', why: 'service worker, after load', raw: code.length, gz: gzipSync(code).length });
+}
 
 const total = rows.reduce((s, r) => s + r.gz, 0);
 const width = Math.max(...rows.map((r) => r.file.length));

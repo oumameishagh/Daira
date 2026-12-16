@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -41,10 +42,28 @@ function jsonSection() {
   };
 }
 
+/* dist/sw.js: the service worker in src/sw.js with this build filled in: an id that changes whenever a file
+   changes (it names the cache) and the list of every JS and CSS file (to refresh, after an update, the chunks
+   a visitor had cached). Written by hand, so no PWA plugin. */
+function serviceWorker() {
+  const MARKER = "const BUILD = { id: 'dev', assets: [] };";
+  return {
+    name: 'daira-service-worker',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const assets = Object.keys(bundle).filter((f) => /^assets\/.+\.(js|css)$/.test(f)).sort().map((f) => '/' + f);
+      const id = createHash('sha256').update(assets.join('\n')).digest('hex').slice(0, 10);
+      const source = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8');
+      if (!source.includes(MARKER)) this.error('src/sw.js: the BUILD line was not found');
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: source.replace(MARKER, `const BUILD = ${JSON.stringify({ id, assets })};`) });
+    },
+  };
+}
+
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
 export default defineConfig({
-  plugins: [jsonSection(), react()],
+  plugins: [jsonSection(), react(), serviceWorker()],
   define: { __APP_VERSION__: JSON.stringify(version) }, // shown in the Settings footer
   build: {
     target: 'es2020',
