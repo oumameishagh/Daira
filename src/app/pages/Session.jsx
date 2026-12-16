@@ -15,12 +15,9 @@ import { sessionEnd, sessionState, splitSpan } from '../../lib/session.js';
 import { dayKey, isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
 import { useCollection, useDocData, useSessionNow, useWidth } from '../hooks.js';
-import { initialOf } from '../../lib/names.js';
-import { memberStatus } from '../presence.js';
+import { circlePeople } from '../presence.js';
 import { closeTally, hasOpenTally, readTally, saveTally } from '../tally.js';
 import SummarySheet from '../sheets/SummarySheet.jsx';
-
-const STATUS_WORD = { focus: 'focus', break: 'break', left: 'status_left', offline: 'status_offline', idle: 'status_idle' };
 
 function mmss(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -221,15 +218,7 @@ export default function Session({ params }) {
     if (sid && clockOk && (!st.live || st.sessionId !== sid)) finish(true);
   }, [sid, clockOk, st.live, st.sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* Members in join order, with what the others see. */
-  const people = ((c && c.members) || [])
-    .map((id) => members.docs.find((m) => m.id === id))
-    .filter(Boolean)
-    .map((m) => {
-      const status = memberStatus(m, now, st);
-      const name = m.name || '';
-      return { id: m.id, name, you: m.id === uid, initial: initialOf(name), status, label: `${name} · ${t(STATUS_WORD[status])}` };
-    });
+  const people = circlePeople(c, members.docs, { uid, now, session: st, t });
 
   // The turn order for phase writes, from the last moment the session was live (at its end everyone reads idle).
   if (st.live) writers.current = people.filter((p) => p.status === 'focus' || p.status === 'break').map((p) => p.id).sort();

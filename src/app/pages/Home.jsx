@@ -12,7 +12,7 @@ import { DEFAULT_WEEKLY_GOAL, GOALS, cleanGoals } from '../goals.js';
 import { breakTargetMin } from '../../lib/score.js';
 import { useCollection, useDocData, useInView, useNow } from '../hooks.js';
 import { initialOf } from '../../lib/names.js';
-import { studyingCount } from '../presence.js';
+import { orderedMembers, studyingCount } from '../presence.js';
 import CheckinSheet from '../sheets/CheckinSheet.jsx';
 import CreateJoinSheet from '../sheets/CreateJoinSheet.jsx';
 
@@ -58,8 +58,7 @@ function CircleCard({ t, circle, weekId, now }) {
   const week = useDocData(inView ? ['circles', circle.id, 'weeks', weekId] : null);
   const session = sessionState(circle, now); // a session nobody ended has simply run out
   const live = session.live;
-  // Member docs of people still in the circle, in join order (a doc left behind by a failed leave is ignored).
-  const current = (circle.members || []).map((id) => members.docs.find((m) => m.id === id)).filter(Boolean);
+  const current = orderedMembers(circle.members, members.docs);
   const studying = studyingCount(current, now, session);
   const done = (week.data && week.data.sessionsDone) || 0;
   const goal = circle.weeklyGoal || DEFAULT_WEEKLY_GOAL;

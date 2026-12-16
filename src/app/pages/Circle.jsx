@@ -15,14 +15,12 @@ import { isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
 import { DEFAULT_WEEKLY_GOAL, PATTERN_OPTIONS, cleanGoals, patternOf } from '../goals.js';
 import { useCollection, useDocData, useSessionNow, useWidth } from '../hooks.js';
-import { initialOf } from '../../lib/names.js';
-import { memberStatus } from '../presence.js';
+import { STATUS_WORD, circlePeople } from '../presence.js';
 import { shareText } from '../share.js';
 
 /* ?quick=1, in dev and emulator builds only: a 30 s focus and 15 s break, for the end-to-end tests. */
 const QUICK_ALLOWED = import.meta.env.DEV || USE_EMULATOR;
 const QUICK = { focusMin: 0.5, breakMin: 0.25 };
-const STATUS_WORD = { focus: 'focus', break: 'break', left: 'status_left', offline: 'status_offline', idle: 'status_idle' };
 
 /* "More options": a one-item menu. Escape or a tap elsewhere closes it, and focus returns to the button. */
 function MoreMenu({ t, onLeave }) {
@@ -175,15 +173,7 @@ export default function Circle({ params, query }) {
   if (!circle.ready || !c) return <div className="center-block"><Loader label={t('loading')} /></div>;
   if (!isMember && !leaving) return <NotMember t={t} circle={c} code={code} user={user} />;
 
-  /* Members in join order; a member document of someone no longer in `members` is ignored. */
-  const people = (c.members || [])
-    .map((id) => members.docs.find((m) => m.id === id))
-    .filter(Boolean)
-    .map((m) => {
-      const status = memberStatus(m, now, st);
-      const name = m.name || '';
-      return { id: m.id, name, you: m.id === uid, initial: initialOf(name), status, label: `${name} · ${t(STATUS_WORD[status])}` };
-    });
+  const people = circlePeople(c, members.docs, { uid, now, session: st, t });
   const done = (week.data && week.data.sessionsDone) || 0;
   const goal = c.weeklyGoal || DEFAULT_WEEKLY_GOAL;
   const ringSize = Math.min(340, ringWidth);
