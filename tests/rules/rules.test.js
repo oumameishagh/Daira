@@ -332,12 +332,59 @@ describe('member documents', () => {
 });
 
 describe('weekly challenge', () => {
-  it('is readable and writable by members only', async () => {
+  const week = 'circles/K7M2/weeks/2026-W51';
+
+  it('is readable by members only', async () => {
     await seed('circles/K7M2', circleData(['alice']));
-    const a = db('alice');
-    await assertSucceeds(setDoc(doc(a, 'circles/K7M2/weeks/2026-W51'), { sessionsDone: 1, countedSessions: ['s1'] }));
-    await assertSucceeds(getDoc(doc(a, 'circles/K7M2/weeks/2026-W51')));
-    await assertFails(getDoc(doc(db('bob'), 'circles/K7M2/weeks/2026-W51')));
-    await assertFails(setDoc(doc(db('bob'), 'circles/K7M2/weeks/2026-W51'), { sessionsDone: 9 }));
+    await seed(week, { sessionsDone: 1, countedSessions: [HEX] });
+    await assertSucceeds(getDoc(doc(db('alice'), week)));
+    await assertFails(getDoc(doc(db('bob'), week)));
+  });
+
+  it('lets a member count one session at a time', async () => {
+    await seed('circles/K7M2', circleData(['alice', 'bob']));
+    await assertSucceeds(setDoc(doc(db('alice'), week), { sessionsDone: 1, countedSessions: [HEX] }));
+    await assertSucceeds(setDoc(doc(db('bob'), week), { sessionsDone: 2, countedSessions: [HEX, HEX2] }));
+    await assertFails(setDoc(doc(db('carol'), 'circles/K7M2/weeks/2026-W52'), { sessionsDone: 1, countedSessions: [HEX] }));
+  });
+
+  it('counts on from an older document without the list, or with a list that is not one', async () => {
+    await seed('circles/K7M2', circleData(['alice']));
+    await seed(week, { sessionsDone: 3 });
+    await assertSucceeds(setDoc(doc(db('alice'), week), { sessionsDone: 4, countedSessions: [HEX] }));
+    await seed(week, { sessionsDone: 3, countedSessions: 'none' });
+    await assertSucceeds(setDoc(doc(db('alice'), week), { sessionsDone: 4, countedSessions: [HEX] }));
+  });
+
+  it('rejects any other change to the count', async () => {
+    await seed('circles/K7M2', circleData(['alice']));
+    await seed(week, { sessionsDone: 1, countedSessions: [HEX] });
+    const ref = doc(db('alice'), week);
+    const third = 'ffffffffffffffff';
+    await assertFails(setDoc(ref, { sessionsDone: 9, countedSessions: [HEX, HEX2] }));
+    await assertFails(setDoc(ref, { sessionsDone: 2, countedSessions: [HEX, HEX] }));
+    await assertFails(setDoc(ref, { sessionsDone: 3, countedSessions: [HEX, HEX2, third] }));
+    await assertFails(setDoc(ref, { sessionsDone: 2, countedSessions: [HEX2, third] }));
+    await assertFails(setDoc(ref, { sessionsDone: 2, countedSessions: [HEX, 's1'] }));
+    await assertFails(setDoc(ref, { sessionsDone: 1, countedSessions: [HEX] }));
+    await assertFails(setDoc(ref, { sessionsDone: 0, countedSessions: [] }));
+    await assertFails(setDoc(ref, { sessionsDone: 2, countedSessions: [HEX, HEX2], note: 'x' }));
+    await assertFails(setDoc(ref, { sessionsDone: 2.5, countedSessions: [HEX, HEX2] }));
+    await assertFails(deleteDoc(ref));
+  });
+
+  it('rejects week ids that isoWeekId does not make', async () => {
+    await seed('circles/K7M2', circleData(['alice']));
+    for (const id of ['2026-51', '2026-W5', 'week', '2026-W51x']) {
+      await assertFails(setDoc(doc(db('alice'), `circles/K7M2/weeks/${id}`), { sessionsDone: 1, countedSessions: [HEX] }));
+    }
+  });
+
+  it('holds at most 500 sessions in a week', async () => {
+    await seed('circles/K7M2', circleData(['alice']));
+    const ids = Array.from({ length: 500 }, (_, i) => i.toString(16).padStart(16, '0'));
+    await seed(week, { sessionsDone: 499, countedSessions: ids.slice(0, 499) });
+    await assertSucceeds(setDoc(doc(db('alice'), week), { sessionsDone: 500, countedSessions: ids }));
+    await assertFails(setDoc(doc(db('alice'), week), { sessionsDone: 501, countedSessions: [...ids, HEX] }));
   });
 });

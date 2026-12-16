@@ -155,9 +155,32 @@ service cloud.firestore {
         allow delete: if signedIn() && request.auth.uid == memberId;
       }
 
-      // Weekly challenge counters: members only.
+      // Weekly challenge counters, read by members. Each write counts one more session: exactly one new
+      // session id in countedSessions and sessionsDone one higher (countSession). Never deleted (ADR-001).
       match /weeks/{weekId} {
-        allow read, write: if isMember(code);
+        function countsOneMore() {
+          let before = resource == null ? [] : resource.data.get('countedSessions', []);
+          let counted = before is list ? before : [];
+          let stored = resource == null ? 0 : resource.data.get('sessionsDone', 0);
+          let done = stored is number ? stored : 0;
+          let next = request.resource.data;
+          let added = next.countedSessions.removeAll(counted);
+          return weekId.matches('^[0-9]{4}-W[0-9]{2}$')
+            && next.keys().hasOnly(['sessionsDone', 'countedSessions'])
+            && next.countedSessions is list
+            && next.countedSessions.size() == counted.size() + 1
+            && next.countedSessions.size() <= 500
+            && next.countedSessions.hasAll(counted)
+            && added.size() == 1
+            && added[0] is string
+            && added[0].matches('^[0-9a-f]{16}$')
+            && next.sessionsDone is int
+            && next.sessionsDone == done + 1;
+        }
+
+        allow read: if isMember(code);
+        allow create, update: if isMember(code) && countsOneMore();
+        allow delete: if false;
       }
     }
   }
