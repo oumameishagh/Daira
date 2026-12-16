@@ -10,7 +10,8 @@ import { sessionState } from '../../lib/session.js';
 import { serverNow } from '../../firebase/clock.js';
 import { DEFAULT_WEEKLY_GOAL, GOALS, cleanGoals } from '../goals.js';
 import { breakTargetMin } from '../../lib/score.js';
-import { useCollection, useDocData, useInView, useMyName, useNow } from '../hooks.js';
+import { useInView, useMyName, useNow } from '../hooks.js';
+import { useCircleWeek, useDay, useMembers, useMyCircles, useProfile } from '../data.js';
 import { initialOf } from '../../lib/names.js';
 import { orderedMembers, studyingCount } from '../presence.js';
 import CheckinSheet from '../sheets/CheckinSheet.jsx';
@@ -54,11 +55,11 @@ function TodayCard({ t, lang, day, goals, cardRef }) {
 /* One circle: listens to its members and this week's challenge only while the card is on screen. */
 function CircleCard({ t, circle, weekId, now }) {
   const [ref, inView] = useInView();
-  const members = useCollection(inView ? ['circles', circle.id, 'members'] : null);
-  const week = useDocData(inView ? ['circles', circle.id, 'weeks', weekId] : null);
+  const members = useMembers(inView ? circle.id : null);
+  const week = useCircleWeek(inView ? circle.id : null, weekId);
   const session = sessionState(circle, now); // a session nobody ended has simply run out
   const live = session.live;
-  const current = orderedMembers(circle.members, members.docs);
+  const current = orderedMembers(circle.members, members.data);
   const studying = studyingCount(current, now, session);
   const done = (week.data && week.data.sessionsDone) || 0;
   const goal = circle.weeklyGoal || DEFAULT_WEEKLY_GOAL;
@@ -109,9 +110,9 @@ export default function Home() {
   const now = useNow(60000);
   const today = dayKey(now);
   const weekId = isoWeekId(now);
-  const profile = useDocData(uid ? ['users', uid] : null);
-  const day = useDocData(uid ? ['users', uid, 'days', today] : null);
-  const circles = useCollection(uid ? ['circles'] : null, uid ? ['members', 'array-contains', uid] : null);
+  const profile = useProfile(uid);
+  const day = useDay(uid, today);
+  const circles = useMyCircles(uid);
   const [sheet, setSheet] = useState(null); // 'create' | 'join': which tab the sheet opens on
   const [checkin, setCheckin] = useState(false);
   const todayRef = useRef(null);
@@ -125,7 +126,7 @@ export default function Home() {
 
   const name = useMyName(uid, profile);
   const goals = cleanGoals(profile.data && profile.data.goals);
-  const list = circles.docs.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), lang));
+  const list = circles.data.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), lang));
 
   return (
     <div className="home">

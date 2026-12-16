@@ -2,15 +2,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { clockMeasured, onClockChange, serverNow } from '../firebase/clock.js';
 import { useCollection, useDocData } from '../firebase/live.js';
+import { useProfile } from './data.js';
 import { getUser, setUser } from '../lib/prefs.js';
 import { sessionState } from '../lib/session.js';
 
 /* My name (ADR-002): the profile's, else the copy this device keeps (before the profile loads, offline).
    Used to show it and in what others see (presence, joining, creating a circle). When the profile says
-   otherwise (renamed on another phone), the device copy follows. `profile` is the page's own live
-   users/{uid} state, if it has one: then no second listener is opened. */
+   otherwise (renamed on another phone), the device copy follows. `profile` is the page's own
+   useProfile(uid) state, if it has one: then no second listener is opened. */
 export function useMyName(uid, profile) {
-  const own = useDocData(uid && !profile ? ['users', uid] : null);
+  const own = useProfile(uid && !profile ? uid : null);
   const data = (profile || own).data;
   const saved = data && typeof data.name === 'string' && data.name ? data.name : null;
   useEffect(() => {

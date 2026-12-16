@@ -9,7 +9,8 @@ import { forgetDevice } from '../../firebase/init.js';
 import { PERSON_NAME_MAX, cleanName } from '../../lib/names.js';
 import { clearAll, getUser, isMotionPaused, setMotionPaused, setUser } from '../../lib/prefs.js';
 import { PATTERN_OPTIONS, cleanGoals } from '../goals.js';
-import { useDocData, useMyName } from '../hooks.js';
+import { useMyName } from '../hooks.js';
+import { useProfile } from '../data.js';
 
 
 /* Name with an Edit button; editing swaps in a field with Save and Cancel (Escape cancels). Focus goes to
@@ -92,7 +93,7 @@ export default function Settings() {
   const toast = useToast();
   const user = getUser();
   const uid = user && user.uid;
-  const profile = useDocData(uid ? ['users', uid] : null);
+  const profile = useProfile(uid);
   const name = useMyName(uid, profile);
   const goals = cleanGoals(profile.data && profile.data.goals);
   const [motionPaused, setMotion] = useState(isMotionPaused);
