@@ -13,6 +13,7 @@ import { isCode } from '../../lib/code.js';
 import { getUser } from '../../lib/prefs.js';
 import { sessionEnd, sessionState, splitSpan } from '../../lib/session.js';
 import { dayKey, isoWeekId } from '../../lib/time.js';
+import { turnDelay, turnOrder } from '../../lib/turns.js';
 import { navigate } from '../../router.jsx';
 import { useCollection, useDocData, useMyName, useSessionNow, useWidth } from '../hooks.js';
 import { circlePeople } from '../presence.js';
@@ -161,11 +162,9 @@ export default function Session({ params }) {
 
   useWakeLock(!!sid && !summary);
 
-  /* Phase changes are written by the phones in the session, taking turns by uid 1.5 s apart: the first
-     writes at once, the next only if the change has not shown up by then (the effect re-runs and drops its
-     timer when it does). One write instead of every phone racing the same transaction, which still guards
-     against a double write. Only with a measured clock, so a phone that is minutes ahead never ends a phase
-     early for everyone. */
+  /* Phase changes are written by the phones in the session, taking turns (lib/turns.js): the effect re-runs
+     and drops its timer when the change shows up. Only with a measured clock, so a phone that is minutes
+     ahead never ends a phase early for everyone. */
   const stored = c && c.phase;
   const writers = useRef([]);
   useEffect(() => {
@@ -173,8 +172,7 @@ export default function Session({ params }) {
     const target = st.live ? st.phase : 'idle';
     if (target === stored) return undefined;
     const write = () => advancePhase(code, sid, target).catch(() => { /* the next phone will */ });
-    const turn = writers.current.indexOf(uid);
-    const wait = (turn === -1 ? writers.current.length : turn) * 1500;
+    const wait = turnDelay(writers.current, uid);
     if (!wait) { write(); return undefined; }
     const timer = setTimeout(write, wait);
     return () => clearTimeout(timer);
@@ -222,7 +220,7 @@ export default function Session({ params }) {
   const people = circlePeople(c, members.docs, { uid, now, session: st, t });
 
   // The turn order for phase writes, from the last moment the session was live (at its end everyone reads idle).
-  if (st.live) writers.current = people.filter((p) => p.status === 'focus' || p.status === 'break').map((p) => p.id).sort();
+  if (st.live) writers.current = turnOrder(people);
 
   /* Toasts when someone else leaves or comes back. */
   const statusKey = people.map((p) => p.id + ':' + p.status).join('|');
@@ -252,8 +250,7 @@ export default function Session({ params }) {
       countLater.current = null;
       countSession(code, summary.weekId, summary.sessionId).catch(() => { /* the next phone will */ });
     };
-    const turn = writers.current.indexOf(uid);
-    const wait = (turn === -1 ? writers.current.length : turn) * 1500;
+    const wait = turnDelay(writers.current, uid);
     if (!wait) { count(); return undefined; }
     countLater.current = count;
     const timer = setTimeout(count, wait);
