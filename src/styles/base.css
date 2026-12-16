@@ -1,0 +1,25 @@
+/* Base styles shared by the landing and the app. Every layout rule uses logical properties. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; min-block-size: 100dvh;
+  background: var(--paper); color: var(--ink);
+  font-family: var(--font-sans); font-size: 16px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+/* Paper grain: fixed noise over everything, never in the way. */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 90; pointer-events: none;
+  opacity: 0.06; mix-blend-mode: multiply; background-size: 240px 240px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:lang(ar) { line-height: 1.6; }
+h1, h2, h3, p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+a { color: var(--primary); }
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+bdi { unicode-bidi: isolate; }
+.sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.app-loading { min-block-size: 100dvh; display: grid; place-items: center; }
+.app-load-failed > div { display: grid; gap: var(--space-4); justify-items: center; max-inline-size: 320px; padding-inline: var(--space-5); text-align: center; }
+.app-load-failed p { color: var(--ink); }

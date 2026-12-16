@@ -1,0 +1,269 @@
+/* App layout: mobile first, content centred at 560px with 20px inline padding. */
+.app-main {
+  display: block; max-inline-size: var(--size-content); margin-inline: auto; outline: none;
+  padding-inline: var(--space-5);
+  padding-block: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-8);
+  min-block-size: 100dvh;
+}
+.app-main.has-tabs { padding-block-end: calc(var(--size-tab-bar) + env(safe-area-inset-bottom) + var(--space-8)); }
+.app-main.is-full { max-inline-size: none; padding: 0; }
+.page-title { font: var(--text-title); }
+
+/* Welcome /start */
+.start {
+  display: flex; flex-direction: column; gap: var(--space-6);
+  min-block-size: calc(100dvh - 2 * var(--space-8)); justify-content: center;
+  padding-block: var(--space-8);
+}
+.start-ring { align-self: center; margin-block-end: var(--space-2); }
+.start .page-title { text-align: center; }
+.start-actions { display: flex; flex-direction: column; gap: var(--space-3); }
+
+/* Shared page pieces */
+.page-head { display: flex; flex-direction: column; gap: var(--space-2); }
+.page-sub { font-size: 16px; line-height: 1.5; color: var(--muted); }
+.page-actions { display: flex; flex-direction: column; gap: var(--space-3); }
+.icon-link {
+  display: inline-grid; place-items: center; inline-size: var(--size-tap); block-size: var(--size-tap);
+  margin-inline-start: -12px; border-radius: var(--radius-round); color: var(--ink);
+}
+.icon-link:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+
+/* Daily goals /goals */
+.goals { display: flex; flex-direction: column; gap: var(--space-6); }
+.goals-wheel { align-self: center; }
+.goal-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.goal-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-4); border-block-end: 1px solid var(--hairline);
+}
+.goal-row:last-child { border-block-end: 0; }
+.goal-dot { inline-size: 10px; block-size: 10px; border-radius: var(--radius-round); flex: none; }
+.goal-dot.is-study { background: var(--goal-study); }
+.goal-dot.is-breaks { background: var(--goal-breaks); }
+.goal-dot.is-sleep { background: var(--goal-sleep); }
+.goal-dot.is-phone-free { background: var(--goal-phone-free); }
+.goal-icon { color: var(--ink); }
+.goal-text { display: flex; flex-direction: column; flex: 1 1 0; min-inline-size: 5.5em; }
+.goal-label { font-size: 16px; font-weight: 500; line-height: 1.4; }
+.goal-hint { font-size: 14px; line-height: 1.4; color: var(--muted); }
+.goal-control { margin-inline-start: auto; }
+.goal-control .dr-seg-opt { padding-inline: var(--space-4); }
+.goal-control .dr-stepper-value { min-inline-size: 5ch; }
+
+/* Shared app pieces */
+.card-link { display: block; text-decoration: none; color: var(--ink); }
+.card-title { font-size: 18px; font-weight: 600; line-height: 1.4; }
+.section-title { font-size: 18px; font-weight: 600; line-height: 1.4; }
+.card-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.center-block { display: grid; place-items: center; padding-block: var(--space-8); }
+.two-buttons { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.two-buttons .dr-btn { flex: 1 1 140px; padding-inline: var(--space-4); }
+
+/* Home /home */
+.home { display: flex; flex-direction: column; gap: var(--space-6); }
+.greeting-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.greeting { font: var(--text-greeting); }
+/* Wheel beside the text; on a narrow card the goal lines move under the wheel (container query). */
+.today-card { container-type: inline-size; }
+.today-body {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr;
+  grid-template-areas: "wheel ." "wheel score" "wheel lines" "wheel ."; column-gap: var(--space-3);
+}
+.today-body > .dr-wheel { grid-area: wheel; align-self: center; }
+.today-score { grid-area: score; font-family: var(--font-mono); font-size: 28px; line-height: 1.1; margin-block-end: var(--space-2); }
+.today-body > .dr-legend { grid-area: lines; }
+.today-card .dr-legend-item { gap: 6px; }
+.today-card .dr-legend-detail { font-size: 13px; white-space: nowrap; }
+.today-card .dr-legend-label { margin-inline-end: var(--space-2); } /* not on the detail: a <bdi> may run LTR */
+@container (max-width: 299px) {
+  .today-body { grid-template-rows: auto auto; grid-template-areas: "wheel score" "lines lines"; }
+  .today-score { margin: 0; align-self: center; }
+  .today-body > .dr-legend { margin-block-start: var(--space-3); }
+}
+.home-section { display: flex; flex-direction: column; gap: var(--space-4); }
+.circle-card { display: flex; flex-direction: column; gap: var(--space-3); }
+.circle-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.circle-card-head .card-title { overflow-wrap: anywhere; }
+.circle-card-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-block-size: 24px; }
+.member-dots { display: flex; }
+.member-dots .dr-avatar + .dr-avatar { margin-inline-start: -6px; }
+.member-dots .dr-avatar { background: var(--paper); }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center; padding-block: var(--space-6); }
+.empty-state .two-buttons { align-self: stretch; }
+
+/* ---------- Create or join sheet (issue #10) ---------- */
+.sheet-form { display: flex; flex-direction: column; gap: var(--space-5); }
+.sheet-form[hidden] { display: none; }
+.sheet-field { display: flex; flex-direction: column; gap: var(--space-2); }
+.sheet-field .dr-stepper { align-self: flex-start; }
+/* Two long labels share the width: let them wrap onto two short lines rather than overflow. */
+.sheet-tabs .dr-seg-opt { padding-inline: var(--space-3); font-size: 15px; line-height: 1.2; padding-block: 6px; }
+.sheet-created { display: flex; flex-direction: column; gap: var(--space-6); }
+.created-code { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; padding-block-start: var(--space-2); }
+.created-code:focus { outline: none; }
+.created-code:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; border-radius: var(--radius-card); }
+.created-name { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.created-code .code-xl { margin-inline-end: -0.2em; } /* letter-spacing trails the last letter: keep it centred */
+
+/* ---------- Settings /settings (issue #11) ---------- */
+.settings { display: flex; flex-direction: column; gap: var(--space-6); }
+.settings-group {
+  list-style: none; margin: 0; padding-block: var(--space-1); padding-inline: var(--space-4);
+  background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card);
+}
+.settings-group > li + li { border-block-start: 1px solid var(--hairline); }
+/* Label at the start, control at the end; a control too wide for the line drops under its label. */
+.settings-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4);
+  min-block-size: var(--size-tap); padding-block: var(--space-3); box-sizing: border-box; inline-size: 100%;
+}
+.settings-label { font-size: 16px; line-height: 1.4; }
+.settings-end { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; margin-inline-start: auto; }
+.settings-value { color: var(--muted); overflow-wrap: anywhere; }
+.settings-end .dr-btn-text { padding-inline: var(--space-2); margin-inline-end: calc(-1 * var(--space-2)); }
+.settings-seg .dr-seg-opt { padding-inline: 14px; }
+.settings-link {
+  font: inherit; color: var(--ink); text-decoration: none; background: transparent; border: 0; cursor: pointer; text-align: start;
+  flex-wrap: nowrap; padding-inline: 0;
+}
+.settings-row.dr-switch-row { flex-wrap: nowrap; } /* the switch stays at the end; a long label wraps beside it */
+.settings-link:focus-visible, .settings-row.dr-switch-row:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 8px; }
+.settings-chevron { flex: none; color: var(--muted); }
+.settings-reset .settings-label { color: var(--ink-70); }
+.settings-edit { flex-direction: column; align-items: stretch; }
+.settings-edit .dr-field { inline-size: 100%; }
+.settings-edit-actions { display: flex; gap: var(--space-2); }
+.settings-footer {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-1);
+  font-size: 13px; color: var(--muted); text-align: center;
+}
+
+/* ---------- How Daira works /how ---------- */
+.how { display: flex; flex-direction: column; gap: var(--space-5); align-items: flex-start; }
+.how-lead { font-size: 18px; line-height: 1.55; margin: 0; }
+.how-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.how-points li { display: flex; gap: var(--space-3); align-items: flex-start; font-size: 16px; }
+.how-points p { margin: 0; font-size: 16px; line-height: 1.55; color: var(--ink-70); }
+.how-dot { flex: none; inline-size: 10px; block-size: 10px; border-radius: var(--radius-round); margin-block-start: calc((1.55em - 10px) / 2); } /* centred on the first line */
+.how-dot.is-focus { background: var(--status-focus); }
+.how-dot.is-left { background: var(--status-left); }
+.how-dot.is-break { background: var(--status-break); }
+.how-dot.is-balance {
+  background: conic-gradient(var(--goal-study) 0 25%, var(--goal-breaks) 0 50%, var(--goal-sleep) 0 75%, var(--goal-phone-free) 0);
+}
+
+/* ---------- Circle /circle/:code (issue #12) ---------- */
+.circle {
+  display: flex; flex-direction: column; gap: var(--space-5);
+  /* fill the screen between the top padding and the tab bar, so Start sits at the bottom on a short page */
+  min-block-size: calc(100dvh - var(--space-6) - var(--space-8) - var(--size-tab-bar) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.circle-bar { display: flex; align-items: center; gap: var(--space-2); }
+.circle-name { flex: 1; min-inline-size: 0; margin: 0; font-size: 22px; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
+.more { position: relative; }
+.more-btn { border: 0; background: transparent; cursor: pointer; font: inherit; margin-inline: 0 -12px; }
+.more-menu {
+  position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 4px); z-index: 30; min-inline-size: 200px; padding: 4px;
+  background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; box-shadow: 0 8px 24px rgba(30, 43, 60, 0.12);
+}
+.more-item {
+  display: block; inline-size: 100%; min-block-size: var(--size-tap); padding: 10px 14px; box-sizing: border-box;
+  font: inherit; font-size: 16px; color: var(--ink); text-align: start; background: transparent; border: 0; border-radius: 8px; cursor: pointer;
+}
+.more-item:hover { background: var(--paper); }
+.more-item:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.circle-ring { display: flex; justify-content: center; }
+.circle-ring-phase { font-size: 18px; font-weight: 600; }
+.circle-ring .is-focus .circle-ring-phase { color: var(--status-focus); }
+.circle-ring .is-break .circle-ring-phase { color: var(--status-break); }
+.challenge { display: flex; flex-direction: column; gap: var(--space-3); }
+.challenge-text { margin: 0; font-size: 15px; line-height: 1.45; }
+.circle-length { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.circle-live { align-self: flex-start; }
+.circle-members { display: flex; flex-direction: column; gap: var(--space-2); }
+.member-list { list-style: none; margin: 0; padding: 0; }
+.member-row { display: flex; align-items: center; gap: var(--space-3); min-block-size: 56px; }
+.member-row + .member-row { border-block-start: 1px solid var(--hairline); }
+.member-name { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.member-status { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 14px; color: var(--ink-70); }
+.member-status-dot { inline-size: 8px; block-size: 8px; border-radius: var(--radius-round); background: var(--ink); }
+.member-status.is-focus .member-status-dot { background: var(--status-focus); }
+.member-status.is-break .member-status-dot { background: var(--status-break); }
+.member-status.is-left .member-status-dot { background: var(--status-left); }
+.member-status.is-offline { color: var(--muted); }
+.member-status.is-offline .member-status-dot { background: var(--status-offline); }
+/* Start stays in reach above the tab bar; content scrolls under its paper band. */
+.circle-cta {
+  margin-block-start: auto; position: sticky; z-index: 5;
+  inset-block-end: calc(var(--size-tab-bar) + env(safe-area-inset-bottom));
+  padding-block: var(--space-3); background: var(--paper);
+}
+.circle-away { display: flex; flex-direction: column; gap: var(--space-4); align-items: flex-start; }
+.circle-away .dr-btn { align-self: stretch; }
+
+/* ---------- Session /circle/:code/session (issue #13), full screen ---------- */
+.session {
+  box-sizing: border-box; min-block-size: 100dvh; max-inline-size: var(--size-content); margin-inline: auto;
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center;
+  padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-5) calc(var(--space-4) + env(safe-area-inset-bottom));
+}
+.session-wait { justify-content: center; }
+.session-instruction { margin: 0; font: var(--text-body-sm); color: var(--muted); max-inline-size: 26em; }
+.session-stage { flex: 1; inline-size: 100%; display: flex; align-items: center; justify-content: center; }
+.session-dial { position: relative; flex: none; }
+.session-center {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--space-2); pointer-events: none;
+}
+.session-time { font: var(--text-timer); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.session-phase { font-size: 16px; font-weight: 600; color: var(--primary); }
+.session-phase.is-break { color: var(--ink); } /* amber is for the ring only: too light for text */
+.session-note { margin: 0; min-block-size: 3em; max-inline-size: 22em; font-size: 16px; line-height: 1.5; }
+.session-end { color: var(--muted); }
+.session.is-done .session-stage { align-items: flex-start; } /* the finished ring, above the summary */
+
+/* ---------- Session summary sheet (issue #14) ---------- */
+.summary-sheet { text-align: start; }
+.summary-wheel { display: flex; justify-content: center; }
+.summary-score { font: var(--text-numeral); }
+.summary-stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4) var(--space-5); }
+.summary-stat { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--space-1); min-inline-size: 0; }
+.summary-stat.is-circle { grid-column: 1 / -1; }
+.summary-stat dt { font: var(--text-body-sm); color: var(--muted); }
+.summary-stat dd { margin: 0; font: var(--text-stat); font-variant-numeric: tabular-nums; }
+.summary-plus { color: var(--primary); }
+.summary-arrow { color: var(--muted); }
+.summary-note { margin: 0; font: var(--text-body); color: var(--ink-70); }
+
+/* ---------- Evening check-in (issue #15) ---------- */
+.checkin-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); }
+.checkin-card .card-title { margin: 0; flex: 1 1 12em; }
+.checkin-card .dr-btn { flex: 0 1 auto; }
+.checkin-done { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center; }
+.checkin-score { font: var(--text-numeral); }
+.checkin-done-text { margin: 0; font: var(--text-body); }
+
+/* ---------- My week /week (issue #16) ---------- */
+.week { display: flex; flex-direction: column; gap: var(--space-5); }
+.week-sample { align-self: flex-start; }
+.week-head { display: flex; flex-direction: column; gap: var(--space-1); }
+.week-head .page-title, .week-head .page-sub { margin: 0; }
+.week-empty { padding-block: var(--space-4); }
+.week-wheel-card { container-type: inline-size; }
+.week-wheel { inline-size: 100%; justify-content: center; gap: var(--space-6); }
+.week-wheel .dr-legend { flex: 0 1 13em; gap: var(--space-2); }
+@container (max-width: 460px) {
+  .week-wheel { flex-direction: column; gap: var(--space-5); }
+  .week-wheel .dr-legend { flex: none; inline-size: 100%; max-inline-size: 17em; }
+}
+.week-score-card { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; overflow: visible; }
+.week-score { position: relative; display: grid; place-items: center; inline-size: 100%; block-size: 84px; }
+.week-score-value { position: relative; font: var(--text-score-xl); font-variant-numeric: tabular-nums; }
+.week-best { margin: 0; font-size: 15px; line-height: 1.4; color: var(--muted); }
+.week-best bdi { font-family: var(--font-mono); }
+.week-streak-card { display: flex; flex-direction: column; gap: var(--space-4); }
+.week-streak-card .card-title { margin: 0; }
+.week-section { display: flex; flex-direction: column; gap: var(--space-3); }
+.week-section .section-title { margin: 0; }
+.challenge-row .dr-progress-label { font-weight: 600; }

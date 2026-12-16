@@ -1,0 +1,241 @@
+/* Daira tokens, copied from Daira-Design-System/tokens.css (fonts come from Google Fonts, so no @font-face here).
+   One change: --font-mono falls back to IBM Plex Sans Arabic for Arabic text. */
+:root, [data-theme="paper"] {
+  --paper: #f7f3ea; /* Page background, tab bar, the landing's WebGL clear colour. The ground everything sits on. */
+  --ink: #1e2b3c; /* Text and resting dots on `paper` and `card` (12.9:1 and 14.1:1). Titles, body, initials, the landing's ink dots. */
+  --muted: #5b6678; /* Secondary text on `paper` and `card` (5.2:1, 5.7:1): sub-lines, instruction line, idle labels, inactive tabs. */
+  --primary: #00796b; /* Primary button fill with `on-primary` text (5.3:1), active tab, text buttons, and any text that must read as teal on `paper`/`card` (4.8:1, 5.2:1). */
+  --teal: #00897b; /* Study / focus: lit timer dots, the study arc, member clusters in focus, ring fill, focus ring. Graphic only: 3.9:1 on `paper` passes for dots, icons and text 24px+, never for smaller text (use `primary`). */
+  --wood: #c9a66b; /* The sukūn ring in the logo and decorative hairlines. Decorative only (2.1:1 on `paper`): never text, never a control border. */
+  --amber: #ad7b0c; /* Breaks: the break arc, the ring during the shared break, break clusters. Graphic only (3.4:1 on `paper`), always with the cup icon and a text label in `ink`. */
+  --violet: #6a4ce2; /* Sleep: the sleep arc and the moon icon. 5.1:1 on `paper`, but keep labels in `ink`: colour marks, words explain. */
+  --rose: #d6588f; /* Phone-free time: the phone-free arc and the phone-off icon. Graphic only (3.4:1 on `paper`); labels in `ink`. */
+  --grey: #7d8696; /* Out of the circle: a member who left the app. Graphic only (3.3:1 on `paper`), always with the text label «خارج الدائرة» in `ink`/`muted`. Never red. */
+  --card: #fffdf8; /* Card, bottom sheet, toast and input surface on `paper`, with a `hairline` border. */
+  --primary-hover: #00695c; /* Primary button on hover (200ms). `on-primary` on it is 6.6:1. */
+  --on-primary: #ffffff; /* Text and icons on `primary` and `primary-hover` fills. */
+  --hairline: rgba(30, 43, 60, 0.08); /* 1px card and sheet border (ink at 8%). Decorative: cards are told apart by surface and spacing, not this line. */
+  --ink-70: rgba(30, 43, 60, 0.7); /* Field error text («اكتب اسمك أولًا.») on `paper`/`card` (5.2:1), after a small `grey` dot. */
+  --ink-20: rgba(30, 43, 60, 0.2); /* Secondary button border, idle ring dots, offline members, sheet handle. As the secondary button's border it is the source's value at 1.5:1 on `paper`: the label carries the control, so keep it exact and never use it as the only cue. */
+  --ink-15: rgba(30, 43, 60, 0.15); /* Unlit dots in the timer and wheels, the stillness counter's border, progress-bar track. */
+  --wood-40: rgba(201, 166, 107, 0.4); /* The tab bar's 1px top hairline. */
+  --goal-study: var(--teal); /* Study goal colour (book icon). Alias of `teal`. */
+  --goal-breaks: var(--amber); /* Breaks goal colour (cup icon). Alias of `amber`. */
+  --goal-sleep: var(--violet); /* Sleep goal colour (moon icon). Alias of `violet`. */
+  --goal-phone-free: var(--rose); /* Phone-free goal colour (phone-off icon). Alias of `rose`. */
+  --status-focus: var(--teal); /* Member status: studying in the session. Status dot in toasts («عادت عائشة»). */
+  --status-break: var(--amber); /* Member status: on the shared break. */
+  --status-left: var(--grey); /* Member status: out of the circle (left the app). Grey, drifted 14px outward, with a text label. Never red. */
+  --status-offline: var(--ink-20); /* Member status: not connected. */
+  --glow-cta: 0 0 0 8px rgba(0, 137, 123, 0.15); /* One gentle glow on «افتح Daira» when the dots collapse into the sukūn (scene 5), fading over `duration-form`. The only shadow: cards and sheets have none. */
+}
+:root {
+  --space-1: 4px; /* Icon-to-label gap inside chips and badges. */
+  --space-2: 8px; /* Gap between a status dot and its text; the CTA glow spread. */
+  --space-3: 12px; /* Gap between stacked controls in a card; between side-by-side buttons. */
+  --space-4: 16px; /* Card padding; gap between cards; counter inset on mobile. */
+  --space-5: 20px; /* App inline page padding; landing text inset on mobile; sheet padding. */
+  --space-6: 24px; /* Gap between page sections (greeting → today card → circles). */
+  --space-7: 28px; /* Landing hint distance from the bottom; sukūn mark offset before the CTA. */
+  --space-8: 32px; /* Landing header inline padding; mobile text bottom inset. */
+  --space-16: 64px; /* Landing text block inset from inline-start on desktop. */
+  --radius-card: 16px; /* Cards, bottom sheets (top corners), toasts, inputs, code boxes. */
+  --radius-pill: 999px; /* Buttons, chips, segmented controls, progress bars, switches. */
+  --radius-round: 50%; /* Dots, avatars, stepper buttons, the stillness counter. */
+  --size-tap: 48px; /* Minimum tap target and every button's height. */
+  --size-stepper: 44px; /* Round − / + stepper buttons (their hit area is padded to 48px). */
+  --size-avatar: 36px; /* The user's initial at the end of the greeting. */
+  --size-icon: 22px; /* Tab bar icons. Inline icons follow the 24px grid. */
+  --size-status-dot: 10px; /* Status dot before a toast's text. */
+  --size-tab-bar: 64px; /* Tab bar height, plus env(safe-area-inset-bottom). */
+  --size-header: 72px; /* Landing header height on desktop. */
+  --size-content: 560px; /* App content max-width, centred. */
+  --size-text-block: 420px; /* Landing text block max-width. */
+  --duration-hover: 200ms; /* Button background on hover. */
+  --duration-pulse: 500ms; /* A member coming back: one pulse, scale 1.15 → 1. */
+  --duration-drift: 600ms; /* A member leaving: cluster turns `grey` and drifts 14px outward. */
+  --duration-reveal: 900ms; /* The landing's «هكذا تبدو جلسة في Daira.» line fading in. */
+  --duration-form: 1200ms; /* Welcome ring forming from scattered dots; CTA glow fading. */
+  --duration-toast: 3000ms; /* How long a toast stays. */
+  --duration-breathe: 4000ms; /* One breath of the break ring: scale 1 → 1.04 → 1. */
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1); /* Every reveal and drift: fast start, long soft landing. */
+  --dots-cluster: 24; /* Dots in one member cluster. */
+  --dots-loader: 60; /* Dots in the loading ring. */
+  --dots-welcome: 120; /* Dots in the Welcome ring and the empty «أسبوعي» ring. */
+  --dots-mini-wheel: 160; /* Dots in the 4-arc mini wheel. */
+  --dots-empty: 200; /* Dots in Home's empty-state ring. */
+  --dots-idle-ring: 300; /* Dots in a circle's idle ring; the 50-minute timer (one dot per 10 seconds). */
+  --dots-week-wheel: 400; /* Dots in the week wheel. */
+  --dots-screen-max: 600; /* Ceiling for dots on any app screen. */
+  --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans Arabic", ui-monospace, monospace; /* Plex Mono has no Arabic: Arabic words in mono places fall back to the sans, never to a system monospace that breaks their joins. */
+  --font-kufi: "Reem Kufi", "IBM Plex Sans Arabic", sans-serif;
+  --text-hero: 600 88px/1.05 var(--font-sans); /* Landing h1 on desktop: clamp(44px, 6vw, 88px). One per page. */
+  --text-hero-mobile: 600 56px/1.05 var(--font-sans); /* Landing h1 at 700px and below: clamp(40px, 12vw, 56px). */
+  --text-section-title: 600 52px/1.1 var(--font-sans); /* Landing scene titles: clamp(30px, 3.6vw, 52px). */
+  --text-lede: 400 18px/1.6 var(--font-sans); /* Landing body and hero sub-line, in `muted`. */
+  --text-title: 600 28px/1.3 var(--font-sans); /* Page titles in onboarding (Welcome, Daily goals). */
+  --text-greeting: 600 24px/1.3 var(--font-sans); /* Home greeting; bottom-sheet titles. */
+  --text-card-title: 600 18px/1.4 var(--font-sans); /* Circle name in cards, the «Daira» logotype. */
+  --text-button: 500 16px/1.25 var(--font-sans); /* Every 48px button. */
+  --text-body: 400 16px/1.5 var(--font-sans); /* App body copy, list rows, input text. */
+  --text-body-sm: 400 14px/1.5 var(--font-sans); /* Session instruction line (in `muted`), toasts, goal lines (“Study 2h10 / 3h”), chips. */
+  --text-tab-label: 500 11px/1.2 var(--font-sans); /* Tab bar labels under 22px icons. */
+  --text-timer: 400 56px/1 var(--font-mono); /* Remaining time in the centre of the session ring. Always LTR in a <bdi>. */
+  --text-score-xl: 400 44px/1.1 var(--font-mono); /* Week score on «أسبوعي». */
+  --text-code-xl: 500 40px/1.1 var(--font-mono); /* A new circle's code, shown large after creating it. */
+  --text-stat: 400 32px/1.1 var(--font-mono); /* Session summary stats (focus minutes, times left, circle progress). */
+  --text-numeral: 400 28px/1.1 var(--font-mono); /* Today's score on Home; the four join-code boxes. */
+  --text-stepper-value: 400 20px/1.2 var(--font-mono); /* Value between a stepper's − and + buttons. */
+  --text-mono-sm: 500 14px/1.3 var(--font-mono); /* Code chips, progress values («8/10»), the stillness counter. */
+  --text-hint: 400 12px/1.4 var(--font-mono); /* Landing hint and DOM labels that follow dots (uppercase in Latin), at 55% opacity for the hint. */
+  --text-mono-xs: 400 10px/1.2 var(--font-mono); /* The stillness counter's label. */
+  --text-wordmark: 600 96px/1.2 var(--font-kufi); /* Only the large «دائرة» wordmark (and the landing's rasterised word). Never for UI text. */
+}
+.hero {
+  font-family: var(--font-sans);
+  font-size: 88px;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.hero-mobile {
+  font-family: var(--font-sans);
+  font-size: 56px;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.section-title {
+  font-family: var(--font-sans);
+  font-size: 52px;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.lede {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.6;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.title {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.greeting {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.card-title {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.button {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body-sm {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.tab-label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.timer {
+  font-family: var(--font-mono);
+  font-size: 56px;
+  line-height: 1;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.score-xl {
+  font-family: var(--font-mono);
+  font-size: 44px;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.code-xl {
+  font-family: var(--font-mono);
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+}
+.stat {
+  font-family: var(--font-mono);
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.numeral {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.stepper-value {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.mono-sm {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.hint {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+.mono-xs {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.wordmark {
+  font-family: var(--font-kufi);
+  font-size: 96px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0;
+}

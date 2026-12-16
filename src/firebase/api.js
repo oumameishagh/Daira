@@ -1,0 +1,292 @@
+/* Reads and writes for Daira's data model. The rules themselves live in src/lib/score.js (pure);
+   this file only moves data between Firestore and those functions. */
+import {
+  arrayRemove, collection, doc, documentId, getDoc, getDocs, increment, query, runTransaction, serverTimestamp, setDoc, where,
+  writeBatch,
+} from 'firebase/firestore';
+import { fb } from './init.js';
+import { addDays, dayKey } from '../lib/time.js';
+import { DEFAULT_GOALS, scoreUpdate } from '../lib/score.js';
+import { isCode, randomCode, randomId } from '../lib/code.js';
+import { sessionState } from '../lib/session.js';
+import { serverNow, stampAndCalibrate } from './clock.js';
+
+/* How many past days a recompute loads (streaks older than this continue from records.streakStart). */
+export const WINDOW_DAYS = 120;
+
+export const userRef = (uid) => doc(fb().db, 'users', uid);
+export const dayRef = (uid, key) => doc(fb().db, 'users', uid, 'days', key);
+export const recordsRef = (uid) => doc(fb().db, 'users', uid, 'records', 'main');
+
+/* A write is saved on the device at once and sent when the network allows. Wait for the server up to
+   `ms`, then carry on: on a slow connection the user should not stare at a button. */
+export function settled(write, ms = 5000) {
+  return Promise.race([write, new Promise((resolve) => setTimeout(resolve, ms))]);
+}
+
+export async function getProfile(uid) {
+  const snap = await getDoc(userRef(uid));
+  return snap.exists() ? snap.data() : null;
+}
+
+/* users/{uid}.goals = { studyH, pattern, sleepH, phoneFreeH }, then today's score follows the new goals. */
+export async function saveGoals(uid, goals) {
+  await settled(setDoc(userRef(uid), { goals }, { merge: true }));
+  recomputeScores(uid, { goals }).catch(() => { /* recomputed again after the next session or check-in */ });
+}
+
+/* Merge fields into users/{uid}: the language, the goals with a new session pattern... */
+export function saveProfile(uid, fields) {
+  return settled(setDoc(userRef(uid), fields, { merge: true }));
+}
+
+/* users/{uid} = { name, lang, createdAt }. Merged, so signing in again on the same device keeps the goals. */
+export function createProfile(uid, { name, lang }) {
+  return settled(setDoc(userRef(uid), { name, lang, createdAt: serverTimestamp() }, { merge: true }));
+}
+
+/* Recompute today's score, this week's score, the streak and the records after anything that changes a
+   score (a session ending, the evening check-in, new goals). Returns what it computed, for the UI. */
+export async function recomputeScores(uid, { goals, now = new Date() } = {}) {
+  const { db } = fb();
+  const today = dayKey(now);
+  const windowStart = addDays(today, -WINDOW_DAYS);
+  const [daysSnap, recSnap, userSnap] = await Promise.all([
+    getDocs(query(collection(db, 'users', uid, 'days'), where(documentId(), '>=', windowStart))),
+    getDoc(recordsRef(uid)),
+    goals ? null : getDoc(userRef(uid)),
+  ]);
+  const g = goals || (userSnap && userSnap.exists() && userSnap.data().goals) || DEFAULT_GOALS;
+  const days = {};
+  daysSnap.forEach((d) => { days[d.id] = d.data(); });
+  const update = scoreUpdate({ days, goals: g, records: recSnap.exists() ? recSnap.data() : {}, now, windowStart });
+
+  const writes = [setDoc(recordsRef(uid), update.records)];
+  if (update.dayScoreChanged) writes.push(setDoc(dayRef(uid, update.today), { score: update.dayScore }, { merge: true }));
+  await Promise.all(writes);
+
+  days[update.today] = { ...(days[update.today] || {}), score: update.dayScore };
+  return { ...update, days, goals: g };
+}
+
+/* A session's visible minutes go to today (users/{uid}/days/{today}.studyMin and .breakMin), then today's
+   score and the records follow. Saved on the device at once; the recompute runs when the server answers. */
+export async function addSessionMinutes(uid, { studyMin, breakMin }, now = new Date()) {
+  if (studyMin > 0 || breakMin > 0) {
+    await settled(setDoc(dayRef(uid, dayKey(now)), { studyMin: increment(studyMin), breakMin: increment(breakMin) }, { merge: true }));
+  }
+  return recomputeScores(uid, { now });
+}
+
+/* The evening check-in (brief §20): last night's sleep and today's phone-free time on today's day, then
+   today's score and the records follow. */
+export async function saveCheckin(uid, { sleepH, phoneFreeH }, now = new Date()) {
+  await settled(setDoc(dayRef(uid, dayKey(now)), { sleepH, phoneFreeH }, { merge: true }));
+  return recomputeScores(uid, { now });
+}
+
+/* ---------- Circles ---------- */
+
+export const MAX_MEMBERS = 8;
+export const circleRef = (code) => doc(fb().db, 'circles', code);
+export const memberRef = (code, uid) => doc(fb().db, 'circles', code, 'members', uid);
+
+/* A reason the UI shows as one sentence: 'no_circle', 'full' or 'net_err' (the i18n key). */
+export class CircleError extends Error {
+  constructor(key) { super(key); this.key = key; }
+}
+
+/* Transactions need the server. Offline, or on a connection too slow to answer, stop waiting after `ms`. */
+function online(work, ms = 8000) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(new CircleError('net_err'));
+  let timer;
+  const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new CircleError('net_err')), ms); });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
+const freshMember = (name) => ({ name, status: 'idle', leaves: 0, lastSeen: serverTimestamp() });
+
+/* circles/{code} = { name, weeklyGoal, members: [uid], hostId: uid, phase: 'idle', createdAt } and the
+   host's member document, in one transaction. A code already taken is skipped and another one drawn. */
+export async function createCircle(uid, { name, weeklyGoal, memberName }) {
+  const { db } = fb();
+  const attempt = async () => {
+    for (let i = 0; i < 6; i++) {
+      const code = randomCode();
+      const made = await runTransaction(db, async (tx) => {
+        if ((await tx.get(circleRef(code))).exists()) return false;
+        tx.set(circleRef(code), { name, weeklyGoal, members: [uid], hostId: uid, phase: 'idle', createdAt: serverTimestamp() });
+        tx.set(memberRef(code, uid), freshMember(memberName));
+        return true;
+      });
+      if (made) return code;
+    }
+    throw new CircleError('net_err'); // six taken codes in a row: something else is wrong
+  };
+  try {
+    return await online(attempt());
+  } catch (e) {
+    throw e instanceof CircleError ? e : new CircleError('net_err');
+  }
+}
+
+/* Adds the user to circles/{code}.members and writes their member document, in one transaction, so two
+   people joining at once cannot push a circle past 8. Joining a circle you are already in just opens it. */
+export async function joinCircle(uid, code, memberName) {
+  if (!isCode(code)) throw new CircleError('no_circle');
+  const { db } = fb();
+  const attempt = runTransaction(db, async (tx) => {
+    const snap = await tx.get(circleRef(code));
+    if (!snap.exists()) throw new CircleError('no_circle');
+    const members = snap.data().members || [];
+    if (members.includes(uid)) return;
+    if (members.length >= MAX_MEMBERS) throw new CircleError('full');
+    tx.update(circleRef(code), { members: [...members, uid] });
+    tx.set(memberRef(code, uid), freshMember(memberName));
+  });
+  try {
+    await online(attempt);
+  } catch (e) {
+    throw e instanceof CircleError ? e : new CircleError('net_err');
+  }
+}
+
+/* A new name, on the profile and on the member document of every circle, so friends see the new initial. */
+export async function saveName(uid, name) {
+  const { db } = fb();
+  await saveProfile(uid, { name });
+  const circles = await getDocs(query(collection(db, 'circles'), where('members', 'array-contains', uid)));
+  if (circles.empty) return;
+  const batch = writeBatch(db);
+  circles.forEach((c) => batch.set(memberRef(c.id, uid), { name }, { merge: true }));
+  await settled(batch.commit());
+}
+
+/* ---------- Delete my data ---------- */
+
+/* Everything stored about the user, in the order the rules allow: leave every circle (uid out of `members`,
+   member document deleted), then the days, the records and the profile. Safe to run again after a failure.
+   The account itself and this device's data are the caller's last steps (forgetDevice, clearAll). */
+export async function deleteUserData(uid) {
+  const { db } = fb();
+  const work = async () => {
+    const circles = await getDocs(query(collection(db, 'circles'), where('members', 'array-contains', uid)));
+    for (const c of circles.docs) await removeFromCircle(uid, c.id);
+    const days = await getDocs(collection(db, 'users', uid, 'days'));
+    const refs = [...days.docs.map((d) => d.ref), recordsRef(uid), userRef(uid)];
+    for (let i = 0; i < refs.length; i += 400) { // a batch holds at most 500 writes
+      const batch = writeBatch(db);
+      refs.slice(i, i + 400).forEach((r) => batch.delete(r));
+      await batch.commit();
+    }
+  };
+  try {
+    await online(work(), 20000);
+  } catch (e) {
+    throw e instanceof CircleError ? e : new CircleError('net_err');
+  }
+}
+
+/* ---------- On the circle page ---------- */
+
+/* Out of circles/{code}: uid out of `members` and the member document deleted, in one batch. */
+function removeFromCircle(uid, code) {
+  const batch = writeBatch(fb().db);
+  batch.update(circleRef(code), { members: arrayRemove(uid) });
+  batch.delete(memberRef(code, uid));
+  return batch.commit();
+}
+
+export async function leaveCircle(uid, code) {
+  try {
+    await online(removeFromCircle(uid, code));
+  } catch (e) {
+    throw e instanceof CircleError ? e : new CircleError('net_err');
+  }
+}
+
+/* Presence while on the circle page: `here` marks the member as present between sessions (status idle,
+   name repaired if the document lost it); every later beat only refreshes lastSeen. Each beat also
+   measures the server clock. Fire and forget: offline, the beats wait in the local queue. */
+export function heartbeat(uid, code, { here = false, name } = {}) {
+  const fields = here ? { status: 'idle', ...(name ? { name } : {}) } : {};
+  stampAndCalibrate(memberRef(code, uid), fields).catch(() => { /* not a member any more, or offline */ });
+}
+
+/* Start a session, as a transaction on the circle: only when no session is running (a session that ran
+   out counts as none). If someone else started one a moment earlier, theirs is the session: its id is
+   returned and nothing is written. */
+export async function startSession(code, { focusMin, breakMin }) {
+  const { db } = fb();
+  const attempt = runTransaction(db, async (tx) => {
+    const snap = await tx.get(circleRef(code));
+    if (!snap.exists()) throw new CircleError('no_circle');
+    const running = sessionState(snap.data(), serverNow());
+    if (running.live) return running.sessionId;
+    const sessionId = randomId();
+    tx.update(circleRef(code), { phase: 'focus', sessionId, startedAt: serverTimestamp(), focusMin, breakMin });
+    return sessionId;
+  });
+  try {
+    return await online(attempt);
+  } catch (e) {
+    throw e instanceof CircleError ? e : new CircleError('net_err');
+  }
+}
+
+/* ---------- On the session page ---------- */
+
+/* Entering the session page: status = the phase (or 'left' if the page opened in the background). The
+   first time in this session also resets `leaves` and records the sessionId; a reload keeps the count. */
+export async function enterSession(uid, code, { sessionId, status, name }) {
+  const ref = memberRef(code, uid);
+  let again = false;
+  try {
+    const snap = await getDoc(ref);
+    again = snap.exists() && snap.get('sessionId') === sessionId;
+  } catch { /* offline with nothing cached: treat as the first time */ }
+  const fields = again ? { status } : { status, sessionId, leaves: 0, ...(name ? { name } : {}) };
+  return stampAndCalibrate(ref, fields).catch(() => {});
+}
+
+/* The page went to the background: out of the circle, one more time left. */
+export function markLeft(uid, code) {
+  setDoc(memberRef(code, uid), { status: 'left', leaves: increment(1), lastSeen: serverTimestamp() }, { merge: true }).catch(() => {});
+}
+
+/* Back on the page (status = the current phase), or done with the session (status = 'idle'). */
+export function markStatus(uid, code, status) {
+  stampAndCalibrate(memberRef(code, uid), { status }).catch(() => {});
+}
+
+const PHASE_ORDER = { focus: 0, break: 1, idle: 2 };
+
+/* Write a phase change the clock says has happened (focus → break → idle). Every phone in the session
+   tries; the transaction checks the sessionId and the phase written so far, so only the first one writes
+   and the phase never goes back. */
+export function advancePhase(code, sessionId, target) {
+  return runTransaction(fb().db, async (tx) => {
+    const snap = await tx.get(circleRef(code));
+    if (!snap.exists()) return false;
+    const c = snap.data();
+    const from = PHASE_ORDER[c.phase] ?? PHASE_ORDER.idle;
+    if (c.sessionId !== sessionId || PHASE_ORDER[target] <= from) return false;
+    tx.update(circleRef(code), { phase: target });
+    return true;
+  });
+}
+
+export const weekRef = (code, weekId) => doc(fb().db, 'circles', code, 'weeks', weekId);
+
+/* A session the circle completed counts once towards its weekly challenge: +1 to sessionsDone only if the
+   sessionId is not in countedSessions yet, so any phone may try and the circle still gets exactly one. */
+export function countSession(code, weekId, sessionId) {
+  return runTransaction(fb().db, async (tx) => {
+    const snap = await tx.get(weekRef(code, weekId));
+    const w = snap.exists() ? snap.data() : {};
+    const counted = Array.isArray(w.countedSessions) ? w.countedSessions : [];
+    if (counted.includes(sessionId)) return false;
+    tx.set(weekRef(code, weekId), { sessionsDone: (Number(w.sessionsDone) || 0) + 1, countedSessions: [...counted, sessionId] });
+    return true;
+  });
+}

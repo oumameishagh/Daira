@@ -1,0 +1,82 @@
+/* The landing (brief §27): the dots canvas, the static mode, 375 px phones, Arabic, no red. */
+import { test, expect, expectFailures, redPixels } from './helpers.js';
+
+const scenes = (page) => page.locator('.scene');
+
+test('the dots canvas is there, behind real text', async ({ page }) => {
+  await page.goto('/');
+  const canvas = page.locator('canvas#dots');
+  await expect(canvas).toBeAttached();
+  await expect(canvas).toHaveAttribute('aria-hidden', 'true');
+  expect(await canvas.evaluate((c) => c.width > 0 && c.height > 0)).toBe(true);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Be still.');
+  await expect(page.getByRole('link', { name: 'Open Daira' }).first()).toHaveAttribute('href', '/start');
+  await expect(scenes(page)).toHaveCount(5);
+  expect(await redPixels(page)).toBe(0);
+});
+
+test('the hero text is in the page itself, before any JavaScript', async ({ page }) => {
+  expectFailures(page);
+  await page.route('**/assets/*.js', (route) => route.abort());
+  await page.goto('/');
+  await expect(page.locator('.pre-hero h1').filter({ visible: true })).toHaveText('Be still.');
+  await expect(page.locator('.pre-hero').filter({ visible: true })).toHaveCount(1);
+});
+
+for (const [label, prepare] of [
+  ['reduced motion', (page) => page.emulateMedia({ reducedMotion: 'reduce' })],
+  ['Save-Data', (page) => page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => ({ saveData: true, addEventListener() {} }) });
+  })],
+]) {
+  test(`${label}: static SVG shapes and no canvas`, async ({ page }) => {
+    await prepare(page);
+    await page.goto('/');
+    await expect(page.locator('.landing.is-static')).toBeVisible();
+    await expect(page.locator('svg.static-shape')).toHaveCount(5);
+    await expect(page.locator('canvas')).toHaveCount(0);
+    await expect(page.locator('.hero-complete')).toHaveClass(/is-in/);
+    for (let i = 0; i < 5; i++) {
+      await scenes(page).nth(i).scrollIntoViewIfNeeded();
+      expect(await redPixels(page), `red pixels in scene ${i + 1}`).toBe(0);
+    }
+  });
+}
+
+for (const lang of ['en', 'fr', 'ar']) {
+  test(`375 px, ${lang}: nothing overflows sideways and the text sits under the shape`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.addInitScript((l) => localStorage.setItem('daira.lang', l), lang);
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // the shapes as SVG, so their place can be measured
+    await page.goto('/');
+    await expect(page.locator('svg.static-shape')).toHaveCount(5);
+    for (let i = 0; i < 5; i++) {
+      await scenes(page).nth(i).scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    }
+    const [ringBottom, textTop] = await page.evaluate(() => {
+      const frame = document.querySelector('.scene-1 .scene-frame');
+      const ring = Math.max(...[...frame.querySelectorAll('.static-shape circle')].map((c) => c.getBoundingClientRect().bottom));
+      return [ring, frame.querySelector('.scene-text').getBoundingClientRect().top];
+    });
+    expect(textTop).toBeGreaterThanOrEqual(ringBottom);
+  });
+}
+
+test('Arabic mirrors the layout; numbers stay left to right', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('اسكُن.');
+  const [logo, cta] = await Promise.all([
+    page.locator('.landing-logo').boundingBox(),
+    page.locator('.landing-header').getByRole('link', { name: 'افتح Daira' }).boundingBox(),
+  ]);
+  expect(logo.x).toBeGreaterThan(cta.x); // the logo on the right, the button on the left
+  const text = await page.locator('.scene-1 .scene-text').boundingBox();
+  expect(text.x + text.width).toBeGreaterThan(1280 - 200); // the text block starts from the right
+  const counter = page.locator('.still-counter bdi');
+  await expect(counter).toHaveText(/^\d\d\.\d$/);
+  expect(await counter.evaluate((el) => getComputedStyle(el).unicodeBidi)).toBe('isolate');
+});
