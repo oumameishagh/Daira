@@ -33,6 +33,8 @@ Further rules:
 - Pages and sheets do not build Firestore paths. They read through the query hooks in `app/data.js` and
   write through the commands in `firebase/api.js`. Both build their paths from `firebase/paths.js`.
 - Firestore paths are spelled once, in `firebase/paths.js`. The security rules match the same paths.
+- Pages may import the sign-in and device helpers of `firebase/init.js` (`ensureSignedIn`, `authReady`,
+  `forgetDevice`, `USE_EMULATOR`). Its `fb()` is no use to a page, which cannot import the SDK.
 - **Enforcement (#48):**
   - ESLint `no-restricted-imports` per folder, so a wrong import fails `npm run lint`;
   - `tests/unit/boundaries.test.js` follows the static imports from `src/main.jsx` and fails if the
