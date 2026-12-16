@@ -127,12 +127,12 @@ export default function Circle({ params, query }) {
   /* A session that starts while this page is open takes everyone here to it. One already running when the
      page opened waits for "Join the session". Compared in server time: the opening moment is the phone's
      own clock plus the offset the first heartbeat measured. */
-  const openedAt = useRef(Date.now());
+  const [openedAt] = useState(() => Date.now());
   useEffect(() => {
     if (!isMember || !st.live || leaving) return;
-    const openedServer = openedAt.current + (serverNow() - Date.now());
+    const openedServer = openedAt + (serverNow() - Date.now());
     if (st.startedAt == null || st.startedAt >= openedServer - 1500) navigate(`/circle/${code}/session`); // 1.5 s: clock error
-  }, [isMember, st.live, st.sessionId, st.startedAt, leaving, code]);
+  }, [isMember, st.live, st.sessionId, st.startedAt, leaving, code, openedAt]);
 
   async function share() {
     if ((await shareText(t('share_text', { code }))) === 'copied') toast(t('copied'), 'focus');

@@ -102,13 +102,13 @@ export default function Landing() {
   const reason = sys || (noGL ? 'no-webgl2' : null) || (paused ? 'paused' : null);
   const still = reason !== null;
   const stillRef = useRef(still);
-  stillRef.current = still;
+  useLayoutEffect(() => { stillRef.current = still; }, [still]);
   // The static shapes' frame: its size, the direction, and the room beside scene 5's text.
   const [view, setView] = useState(() => ({
     w: document.documentElement.clientWidth, h: window.innerHeight, rtl: document.documentElement.dir === 'rtl', free: null,
   }));
   const viewRef = useRef(view);
-  viewRef.current = view;
+  useLayoutEffect(() => { viewRef.current = view; }, [view]);
   const counterRef = useRef(null);
   const shown = useRef('00.0');
   const doneRef = useRef(visit.heroDone);
@@ -124,11 +124,11 @@ export default function Landing() {
     for (const L of staticAnchors(v)) { const el = labels.current[L.id]; if (el) placeLabel(el, L, v.w, lang); }
   };
   const placeStaticRef = useRef(placeStatic);
-  placeStaticRef.current = placeStatic;
+  useLayoutEffect(() => { placeStaticRef.current = placeStatic; });
   // A label's box changes with its text, its language and its font arriving late: size it again then
   // (on the next frame with the dots; right away for the static labels).
   const sizes = useRef(undefined);
-  const watch = () => {
+  const watch = useCallback(() => {
     if (sizes.current === undefined) {
       sizes.current = typeof ResizeObserver === 'function'
         ? new ResizeObserver((es) => {
@@ -138,12 +138,13 @@ export default function Landing() {
         : null;
     }
     return sizes.current;
-  };
-  const label = (id) => (el) => {
+  }, []);
+  // A callback ref per label: it keeps labels.current and the size watch up to date.
+  const label = useCallback((id) => (el) => {
     const prev = labels.current[id];
     if (prev && prev !== el && watch()) watch().unobserve(prev);
     if (el) { labels.current[id] = el; if (watch()) watch().observe(el); } else delete labels.current[id];
-  };
+  }, [watch]);
 
   // Every frame: the counter (only when its text changes), the completion once, and the dots' labels.
   const onFrame = useCallback((f) => {
@@ -174,13 +175,13 @@ export default function Landing() {
     const ro = watch();
     if (ro) for (const el of Object.values(labels.current)) ro.observe(el);
     return () => { if (ro) ro.disconnect(); sizes.current = undefined; };
-  }, []);
+  }, [watch]);
 
   // The OS motion setting and the connection can change while the page is open.
   useEffect(() => watchSystem(() => setSys(systemReason(readSystem()))), []);
 
   // Static mode: the labels in their places, again when the frame, the direction or the words change.
-  useLayoutEffect(() => { if (still) placeStatic(); }); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (still) placeStatic(); });
   // Back to the dots: the labels start hidden, and the frames move them.
   useLayoutEffect(() => {
     if (still) return;

@@ -29,7 +29,7 @@ function legacyCopy(text) {
   const prev = document.activeElement;
   document.body.appendChild(area);
   area.select();
-  let ok = false;
+  let ok;
   try { ok = document.execCommand('copy'); } catch { ok = false; }
   area.remove();
   if (prev && prev.focus) prev.focus();

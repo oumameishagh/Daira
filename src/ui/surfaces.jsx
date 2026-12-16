@@ -23,10 +23,13 @@ export function BottomSheet({ open = true, title, label, onClose, inline, childr
   const sheetRef = useRef(null);
   /* Remember what had focus when the sheet opened, during that render: by the time effects run, a field
      inside the sheet may already have taken focus with autoFocus. */
-  const openerRef = useRef(null);
-  const wasOpen = useRef(false);
-  if (open && !wasOpen.current && typeof document !== 'undefined') openerRef.current = document.activeElement;
-  wasOpen.current = open;
+  const focused = () => (typeof document === 'undefined' ? null : document.activeElement);
+  const [opener, setOpener] = useState(() => (open ? focused() : null));
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpener(focused());
+  }
 
   useEffect(() => {
     if (!open || inline) return undefined;
@@ -46,11 +49,11 @@ export function BottomSheet({ open = true, title, label, onClose, inline, childr
 
   useEffect(() => {
     if (!open || inline) return undefined;
-    const prev = openerRef.current;
+    const prev = opener;
     const el = sheetRef.current;
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true }); // it may still be rising into view
     return () => { if (prev && prev.focus && document.contains(prev)) prev.focus(); };
-  }, [open, inline]);
+  }, [open, inline, opener]);
 
   if (!open) return null;
   const sheet = (

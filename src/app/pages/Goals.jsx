@@ -16,13 +16,14 @@ export default function Goals({ query }) {
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const user = getUser();
+  const uid = user && user.uid;
 
   /* Start from the saved goals when there are some (coming back from Settings). */
   useEffect(() => {
     let alive = true;
-    if (user) getProfile(user.uid).then((p) => { if (alive && p && p.goals) setGoals(cleanGoals(p.goals)); }).catch(() => {});
+    if (uid) getProfile(uid).then((p) => { if (alive && p && p.goals) setGoals(cleanGoals(p.goals)); }).catch(() => {});
     return () => { alive = false; };
-  }, [user && user.uid]);
+  }, [uid]);
 
   const set = (field) => (value) => setGoals((g) => ({ ...g, [field]: value }));
 

@@ -24,15 +24,17 @@ export function ringPoint(cx0, cy0, r, frac, dir) {
   return [cx0 + sx, cy0 - Math.cos(a) * r];
 }
 
-/* Direction from the prop, or read from the element's computed style (so it follows <html dir>). */
+/* Direction from the prop, or read from the element's computed style (so it follows <html dir>). Read
+   again whenever <html dir> changes: a new language re-renders the page, and with it this hook. */
 export function useDir(dirProp) {
   const ref = useRef(null);
   const [dir, setDir] = useState(dirProp || 'ltr');
+  const pageDir = typeof document === 'undefined' ? null : document.documentElement.dir;
   useLayoutEffect(() => {
-    let d = dirProp;
-    if (!d && ref.current) d = window.getComputedStyle(ref.current).direction;
-    if (d && d !== dir) setDir(d);
-  });
+    if (dirProp || !ref.current) return;
+    const d = window.getComputedStyle(ref.current).direction;
+    if (d) setDir(d);
+  }, [dirProp, pageDir]);
   return [ref, dirProp || dir];
 }
 

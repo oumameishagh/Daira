@@ -29,20 +29,18 @@ function LiveChallenge({ circle, weekId }) {
   return <ChallengeRow name={circle.name} done={done} goal={circle.weeklyGoal || DEFAULT_WEEKLY_GOAL} href={`/circle/${circle.id}`} />;
 }
 
+/* One ripple of dots around the score when this week beats the best: once per week (every visit in the
+   demo). Mounted when the best is beaten, so it decides then, once, whether this week has rippled yet. */
+function BestRipple({ weekId, demo }) {
+  const [play] = useState(() => demo || !rippledFor(weekId));
+  useEffect(() => { if (!demo) setRippled(weekId); }, [weekId, demo]);
+  return play ? <Ripple dots={56} size={150} /> : null;
+}
+
 function WeekBody({ view, demo, challenges }) {
   const t = useT();
   const { lang } = useLang();
   const { keys } = view;
-
-  /* One ripple of dots around the score when this week beats the best: once per week (every visit in the demo). */
-  const [ripple, setRipple] = useState(false);
-  useEffect(() => {
-    if (!view.newBest) return;
-    if (demo) { setRipple(true); return; }
-    if (rippledFor(view.weekId)) return;
-    setRippled(view.weekId);
-    setRipple(true);
-  }, [view.newBest, view.weekId, demo]);
 
   const labels = Object.fromEntries(GOALS.map((g) => [g.key, t(g.label)]));
   const details = Object.fromEntries(GOALS.map((g) => [g.key, pct(view.averages[g.key])]));
@@ -70,7 +68,7 @@ function WeekBody({ view, demo, challenges }) {
 
           <Card className="week-score-card">
             <div className="week-score">
-              {ripple ? <Ripple dots={56} size={150} /> : null}
+              {view.newBest ? <BestRipple key={view.weekId} weekId={view.weekId} demo={demo} /> : null}
               <bdi className="week-score-value">{view.score}/28</bdi>
             </div>
             <p className="week-best">
@@ -100,7 +98,8 @@ function WeekBody({ view, demo, challenges }) {
 
 function WeekDemo() {
   const now = useNow(60000);
-  const demo = useMemo(() => demoWeek(now), [dayKey(now)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const today = dayKey(now);
+  const demo = useMemo(() => demoWeek(today), [today]);
   const view = weekView(demo);
   const challenges = demo.circles.map((c) => ({
     key: c.id, node: <ChallengeRow name={c.name} done={c.sessionsDone} goal={c.weeklyGoal} />,

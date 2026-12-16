@@ -13,9 +13,9 @@ const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) 
 /* 0 → 1 over `ms` once `running`; straight to 1 when motion is paused or reduced. */
 function useProgress(running, ms) {
   const [k, setK] = useState(0);
+  const instant = running && motionPaused();
   useEffect(() => {
-    if (!running) return undefined;
-    if (motionPaused()) { setK(1); return undefined; }
+    if (!running || instant) return undefined;
     let raf = 0;
     const t0 = performance.now();
     const step = (now) => {
@@ -25,8 +25,8 @@ function useProgress(running, ms) {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [running, ms]);
-  return k;
+  }, [running, instant, ms]);
+  return instant ? 1 : k;
 }
 
 const mix = (from, to, k) => Object.fromEntries(Object.keys(to).map((g) => [g, from[g] + (to[g] - from[g]) * k]));

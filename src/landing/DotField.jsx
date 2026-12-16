@@ -5,21 +5,22 @@
    field; onUnsupported() when there is no WebGL2 (or the chunk cannot load): the page then shows its static
    shapes. The WebGL2 context is asked for before the chunk is downloaded, so a browser that cannot draw
    never loads the engine. */
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { GL_ATTRS } from './motion.js';
 
 export default function DotField({ scene = 'chaos', state, onFrame, onAnchors, onUnsupported, onDowngrade }) {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const modRef = useRef(null);
+  // The latest props, for the engine's callbacks (set after each render, before any frame can read them).
   const latest = useRef(null);
-  latest.current = { scene, onFrame, onAnchors, onUnsupported, onDowngrade };
+  useLayoutEffect(() => { latest.current = { scene, onFrame, onAnchors, onUnsupported, onDowngrade }; });
 
   useEffect(() => {
     let alive = true, engine = null, timer = 0;
     const fail = () => { if (alive && latest.current.onUnsupported) latest.current.onUnsupported(); };
     function load() {
-      let gl = null;
+      let gl;
       try { gl = canvasRef.current && canvasRef.current.getContext('webgl2', GL_ATTRS); } catch { gl = null; }
       if (!gl) { fail(); return; }
       import('./field.js').then((m) => {
