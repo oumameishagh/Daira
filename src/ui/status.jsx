@@ -2,6 +2,18 @@
 import { cx } from './helpers.js';
 import { Icon } from './Icon.jsx';
 
+/* An error under a field or a form, in plain words. Grey, never red (brief §13): the dot carries no alarm
+   colour. role="alert" reads it out when it appears; `id` lets a field point at it with aria-describedby.
+   Nothing is rendered without a message. */
+export function FieldError({ id, children, className }) {
+  if (!children) return null;
+  return (
+    <p id={id} className={cx('dr-field-error', className)} role="alert">
+      <span className="dr-err-dot" aria-hidden="true" />{children}
+    </p>
+  );
+}
+
 /* Small pill: `primary` for «رقم قياسي شخصي جديد», `neutral` for «بيانات تجريبية». */
 export function Chip({ tone = 'neutral', icon, children, className }) {
   return (

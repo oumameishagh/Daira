@@ -1,6 +1,6 @@
 /* Welcome /start: a ring that forms, a name, a language, continue (brief §14). */
 import { useId, useRef, useState } from 'react';
-import { Button, FormingRing, SegmentedControl, TextField } from '../../ui/index.js';
+import { Button, FieldError, FormingRing, SegmentedControl, TextField } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
 import { LANG_OPTIONS, useLang } from '../../i18n/index.jsx';
 import { ensureSignedIn } from '../../firebase/init.js';
@@ -60,9 +60,7 @@ export default function Start() {
       <SegmentedControl options={LANG_OPTIONS} value={lang} onChange={setLang} label={t('language')} block />
       <div className="start-actions">
         <Button type="submit" block disabled={busy}>{t('continue')}</Button>
-        {netError ? (
-          <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{t('net_err')}</p>
-        ) : null}
+        <FieldError>{netError ? t('net_err') : null}</FieldError>
       </div>
     </form>
   );

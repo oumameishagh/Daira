@@ -1,7 +1,7 @@
 /* Create or join a circle (brief §17): a bottom sheet with two tabs. Both forms stay mounted, so a name
    typed under "create" is still there after a look at "join". */
 import { useEffect, useRef, useState } from 'react';
-import { BottomSheet, Button, CodeInput, SegmentedControl, Stepper, TextField, useToast } from '../../ui/index.js';
+import { BottomSheet, Button, CodeInput, FieldError, SegmentedControl, Stepper, TextField, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
 import { CircleError, createCircle, joinCircle } from '../../firebase/api.js';
 import { CIRCLE_NAME_MAX, cleanName } from '../../lib/names.js';
@@ -11,11 +11,6 @@ import { DEFAULT_WEEKLY_GOAL, WEEKLY_GOAL_RANGE } from '../goals.js';
 import { shareText } from '../share.js';
 
 const reason = (e) => (e instanceof CircleError ? e.key : 'net_err');
-
-function ErrorLine({ children }) {
-  if (!children) return null;
-  return <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{children}</p>;
-}
 
 function CreateForm({ t, user, hidden, onCreated }) {
   const [name, setName] = useState('');
@@ -55,7 +50,7 @@ function CreateForm({ t, user, hidden, onCreated }) {
         />
       </div>
       <Button type="submit" block disabled={busy}>{t('create')}</Button>
-      <ErrorLine>{err && t(err)}</ErrorLine>
+      <FieldError>{err && t(err)}</FieldError>
     </form>
   );
 }

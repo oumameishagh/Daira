@@ -1,6 +1,6 @@
 /* Daily goals /goals: four goals with a live preview wheel (brief §15). */
 import { useEffect, useState } from 'react';
-import { Button, Icon, MiniWheel, SegmentedControl, Stepper } from '../../ui/index.js';
+import { Button, FieldError, Icon, MiniWheel, SegmentedControl, Stepper } from '../../ui/index.js';
 import { fmtHours, useT } from '../../i18n/app.js';
 import { useLang } from '../../i18n/index.jsx';
 import { getProfile, saveGoals } from '../../firebase/api.js';
@@ -81,9 +81,7 @@ export default function Goals({ query }) {
 
       <div className="page-actions">
         <Button block onClick={onSave} disabled={busy}>{t('save')}</Button>
-        {saveError ? (
-          <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{t('save_err')}</p>
-        ) : null}
+        <FieldError>{saveError ? t('save_err') : null}</FieldError>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 /* Evening check-in (brief §20): two questions, then today's wheel closes on the answers and shows the
    day's score. */
 import { useEffect, useState } from 'react';
-import { BottomSheet, Button, MiniWheel, Stepper, motionPaused } from '../../ui/index.js';
+import { BottomSheet, Button, FieldError, MiniWheel, Stepper, motionPaused } from '../../ui/index.js';
 import { fmtHours, useT } from '../../i18n/app.js';
 import { useLang } from '../../i18n/index.jsx';
 import { saveCheckin } from '../../firebase/api.js';
@@ -67,7 +67,7 @@ export default function CheckinSheet({ uid, day, goals, onClose }) {
             </MiniWheel>
             <p className="checkin-done-text" role="status">{t('checkin_done')}</p>
           </div>
-          {err ? <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{t('save_err')}</p> : null}
+          <FieldError>{err ? t('save_err') : null}</FieldError>
           <Button block autoFocus onClick={() => onClose(true)}>{t('finish')}</Button>
         </>
       ) : (

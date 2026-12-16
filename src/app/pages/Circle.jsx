@@ -1,9 +1,7 @@
 /* Circle /circle/:code (brief §18): the ring of members, this week's challenge, the session length and
    Start. Everyone on this page follows a session that starts while they are here. */
 import { useEffect, useRef, useState } from 'react';
-import {
-  Avatar, Button, Card, CodeChip, ConfirmSheet, DotRing, Icon, LiveBadge, Loader, ProgressBar, SegmentedControl, useToast,
-} from '../../ui/index.js';
+import { Avatar, Button, Card, CodeChip, ConfirmSheet, DotRing, FieldError, Icon, LiveBadge, Loader, ProgressBar, SegmentedControl, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
 import { CircleError, heartbeat, joinCircle, leaveCircle, startSession } from '../../firebase/api.js';
 import { serverNow } from '../../firebase/clock.js';
@@ -84,7 +82,7 @@ function NotMember({ t, circle, code, user }) {
       <h1 className="page-title">{circle.name}</h1>
       <CodeChip code={code} />
       <Button block onClick={join} disabled={busy}>{t('join_action')}</Button>
-      {err ? <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{t(err)}</p> : null}
+      <FieldError>{err ? t(err) : null}</FieldError>
     </div>
   );
 }
@@ -169,7 +167,7 @@ export default function Circle({ params, query }) {
       </div>
     );
   }
-  if (circle.error) return <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{t('net_err')}</p>;
+  if (circle.error) return <FieldError>{t('net_err')}</FieldError>;
   if (!circle.ready || !c) return <div className="center-block"><Loader label={t('loading')} /></div>;
   if (!isMember && !leaving) return <NotMember t={t} circle={c} code={code} user={user} />;
 

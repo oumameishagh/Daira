@@ -1,6 +1,6 @@
 /* Home /home: greeting, today's balance, my circles (brief §16). */
 import { useEffect, useRef, useState } from 'react';
-import { Avatar, Button, Card, CodeChip, FormingRing, Icon, LiveBadge, Loader, MiniWheel, ProgressBar } from '../../ui/index.js';
+import { Avatar, Button, Card, CodeChip, FieldError, FormingRing, Icon, LiveBadge, Loader, MiniWheel, ProgressBar } from '../../ui/index.js';
 import { fmtDuration, useT } from '../../i18n/app.js';
 import { useLang } from '../../i18n/index.jsx';
 import { getUser } from '../../lib/prefs.js';
@@ -141,7 +141,7 @@ export default function Home() {
       {!circles.ready ? (
         <div className="center-block"><Loader label={t('loading')} /></div>
       ) : circles.error ? (
-        <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{t('net_err')}</p>
+        <FieldError>{t('net_err')}</FieldError>
       ) : list.length ? (
         <section className="home-section" aria-labelledby="my-circles">
           <h2 id="my-circles" className="section-title">{t('my_circles')}</h2>
