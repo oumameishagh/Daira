@@ -1,8 +1,8 @@
 /* Reads and writes for Daira's data model. The rules themselves live in src/lib/score.js (pure);
    this file only moves data between Firestore and those functions. */
 import {
-  arrayRemove, collection, doc, documentId, getDoc, getDocs, increment, query, runTransaction, serverTimestamp, setDoc, where,
-  writeBatch,
+  arrayRemove, collection, doc, documentId, getDoc, getDocFromServer, getDocs, increment, query, runTransaction, serverTimestamp,
+  setDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { fb } from './init.js';
 import { addDays, dayKey } from '../lib/time.js';
@@ -10,7 +10,7 @@ import { scoreUpdate } from '../lib/score.js';
 import { DEFAULT_GOALS } from '../lib/goals.js';
 import { isCode, randomCode, randomId } from '../lib/code.js';
 import { sessionState } from '../lib/session.js';
-import { serverNow, stampAndCalibrate } from './clock.js';
+import { clockReady, serverNow, stampAndCalibrate } from './clock.js';
 
 /* How many past days a recompute loads (streaks older than this continue from records.streakStart). */
 export const WINDOW_DAYS = 120;
@@ -100,8 +100,10 @@ export class CircleError extends Error {
 /* Transactions need the server. Offline, or on a connection too slow to answer, stop waiting after `ms`.
    Whatever goes wrong comes out as a CircleError the UI can name: its own key, or 'net_err' for anything
    else (a failed transaction, a refused write). */
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
 function online(work, ms = 8000) {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(new CircleError('net_err'));
+  if (offline()) return Promise.reject(new CircleError('net_err'));
   let timer;
   const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new CircleError('net_err')), ms); });
   return Promise.race([work, timeout])
@@ -204,9 +206,14 @@ export function heartbeat(uid, code, { here = false, name } = {}) {
 
 /* Start a session, as a transaction on the circle: only when no session is running (a session that ran
    out counts as none). If someone else started one a moment earlier, theirs is the session: its id is
-   returned and nothing is written. */
+   returned and nothing is written. Whether a session ran out is decided in server time, so the start
+   first waits (up to 3 s) for the clock offset the page's first heartbeat measures. If the rules still
+   refuse it (a session this phone took for over is running by the server's clock), that session is the
+   one to join: its id is returned. */
 export async function startSession(code, { focusMin, breakMin }) {
   const { db } = fb();
+  if (offline()) throw new CircleError('net_err');
+  await clockReady(3000);
   const attempt = runTransaction(db, async (tx) => {
     const snap = await tx.get(circleRef(code));
     if (!snap.exists()) throw new CircleError('no_circle');
@@ -215,6 +222,11 @@ export async function startSession(code, { focusMin, breakMin }) {
     const sessionId = randomId();
     tx.update(circleRef(code), { phase: 'focus', sessionId, startedAt: serverTimestamp(), focusMin, breakMin });
     return sessionId;
+  }).catch(async (e) => {
+    if (!e || e.code !== 'permission-denied') throw e;
+    const circle = (await getDocFromServer(circleRef(code))).data();
+    if (circle && circle.sessionId && (circle.phase === 'focus' || circle.phase === 'break')) return circle.sessionId;
+    throw e;
   });
   return online(attempt);
 }

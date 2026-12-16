@@ -26,6 +26,18 @@ export function onClockChange(fn) {
   return () => listeners.delete(fn);
 }
 
+/* Resolves true once the offset is measured (at once if it already is), or false after `ms` without a
+   measurement (offline, or no heartbeat sent yet). For a decision that must not rest on the phone's own
+   clock alone, such as whether the circle's session has run out. */
+export function clockReady(ms = 3000) {
+  if (measured) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const settle = (ok) => { clearTimeout(timer); off(); resolve(ok); };
+    const off = onClockChange(() => settle(true));
+    const timer = setTimeout(() => settle(false), ms);
+  });
+}
+
 /* Merge `fields` and a fresh lastSeen into `ref`, then measure the offset from that write. Resolves once the
    server has acknowledged the write (never, while offline: callers do not wait on it). */
 export async function stampAndCalibrate(ref, fields = {}) {
