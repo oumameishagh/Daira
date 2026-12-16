@@ -5,18 +5,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, ConfirmSheet, DotRing, Loader, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
-import { advancePhase, countSession, heartbeat } from '../../firebase/api.js';
+import { heartbeat } from '../../firebase/api.js';
 import { clockMeasured, onClockChange } from '../../firebase/clock.js';
 import { isCode } from '../../lib/code.js';
 import { getUser } from '../../lib/prefs.js';
 import { sessionEnd, sessionState } from '../../lib/session.js';
 import { dayKey, isoWeekId } from '../../lib/time.js';
-import { turnDelay, turnOrder } from '../../lib/turns.js';
 import { navigate } from '../../router.jsx';
 import { useCollection, useDocData, useMyName, useSessionNow, useWidth } from '../hooks.js';
 import { circlePeople } from '../presence.js';
 import { hasOpenTally } from '../tally.js';
+import { useCountOnce } from '../session/useCountOnce.js';
+import { usePhaseWriter } from '../session/usePhaseWriter.js';
 import { useSessionTally } from '../session/useSessionTally.js';
+import { useTurnOrder } from '../session/useTurnOrder.js';
 import SummarySheet from '../sheets/SummarySheet.jsx';
 
 function mmss(ms) {
@@ -111,21 +113,9 @@ export default function Session({ params }) {
 
   useWakeLock(!!sid && !summary);
 
-  /* Phase changes are written by the phones in the session, taking turns (lib/turns.js): the effect re-runs
-     and drops its timer when the change shows up. Only with a measured clock, so a phone that is minutes
-     ahead never ends a phase early for everyone. */
-  const stored = c && c.phase;
-  const writers = useRef([]);
-  useEffect(() => {
-    if (!sid || !c || c.sessionId !== sid || !clockMeasured()) return undefined;
-    const target = st.live ? st.phase : 'idle';
-    if (target === stored) return undefined;
-    const write = () => advancePhase(code, sid, target).catch(() => { /* the next phone will */ });
-    const wait = turnDelay(writers.current, uid);
-    if (!wait) { write(); return undefined; }
-    const timer = setTimeout(write, wait);
-    return () => clearTimeout(timer);
-  }, [sid, stored, st.live, st.phase, clockOk]); // eslint-disable-line react-hooks/exhaustive-deps
+  const people = circlePeople(c, members.docs, { uid, now, session: st, t });
+  const order = useTurnOrder(people, st.live);
+  usePhaseWriter({ code, uid, sid, sessionId: c && c.sessionId, stored: c && c.phase, target: st.live ? st.phase : 'idle', order });
 
   /* The end of this phone's session, once (useSessionTally settles it), then the summary opens over the
      finished ring. `natural` when the session ran out; false for "End session". */
@@ -149,11 +139,6 @@ export default function Session({ params }) {
     if (sid && clockOk && (!st.live || st.sessionId !== sid)) finish(true);
   }, [sid, clockOk, st.live, st.sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const people = circlePeople(c, members.docs, { uid, now, session: st, t });
-
-  // The turn order for phase writes, from the last moment the session was live (at its end everyone reads idle).
-  if (st.live) writers.current = turnOrder(people);
-
   /* Toasts when someone else leaves or comes back. */
   const statusKey = people.map((p) => p.id + ':' + p.status).join('|');
   const prevStatus = useRef(null);
@@ -169,26 +154,9 @@ export default function Session({ params }) {
     }
   }, [statusKey, sid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* A completed session counts once for the circle's week. The phones take the same turns as for the
-     phase; a phone that finds it already counted does nothing, and one that leaves the summary before its
-     turn counts at once (the transaction still keeps it to one). */
   const counted = !!(summary && week.data && Array.isArray(week.data.countedSessions)
     && week.data.countedSessions.includes(summary.sessionId));
-  const countLater = useRef(null);
-  useEffect(() => {
-    countLater.current = null;
-    if (!summary || !summary.natural || counted) return undefined;
-    const count = () => {
-      countLater.current = null;
-      countSession(code, summary.weekId, summary.sessionId).catch(() => { /* the next phone will */ });
-    };
-    const wait = turnDelay(writers.current, uid);
-    if (!wait) { count(); return undefined; }
-    countLater.current = count;
-    const timer = setTimeout(count, wait);
-    return () => clearTimeout(timer);
-  }, [summary, counted]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { if (countLater.current) countLater.current(); }, []);
+  useCountOnce({ code, uid, summary, counted, order });
 
   /* The ring redraws only when a dot lights or a member changes, not with every second of the countdown. */
   const focusMin = (c && c.focusMin) || 50;
