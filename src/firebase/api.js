@@ -97,12 +97,16 @@ export class CircleError extends Error {
   constructor(key) { super(key); this.key = key; }
 }
 
-/* Transactions need the server. Offline, or on a connection too slow to answer, stop waiting after `ms`. */
+/* Transactions need the server. Offline, or on a connection too slow to answer, stop waiting after `ms`.
+   Whatever goes wrong comes out as a CircleError the UI can name: its own key, or 'net_err' for anything
+   else (a failed transaction, a refused write). */
 function online(work, ms = 8000) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(new CircleError('net_err'));
   let timer;
   const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new CircleError('net_err')), ms); });
-  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+  return Promise.race([work, timeout])
+    .catch((e) => { throw e instanceof CircleError ? e : new CircleError('net_err'); })
+    .finally(() => clearTimeout(timer));
 }
 
 const freshMember = (name) => ({ name, status: 'idle', leaves: 0, lastSeen: serverTimestamp() });
@@ -124,11 +128,7 @@ export async function createCircle(uid, { name, weeklyGoal, memberName }) {
     }
     throw new CircleError('net_err'); // six taken codes in a row: something else is wrong
   };
-  try {
-    return await online(attempt());
-  } catch (e) {
-    throw e instanceof CircleError ? e : new CircleError('net_err');
-  }
+  return online(attempt());
 }
 
 /* Adds the user to circles/{code}.members and writes their member document, in one transaction, so two
@@ -145,11 +145,7 @@ export async function joinCircle(uid, code, memberName) {
     tx.update(circleRef(code), { members: [...members, uid] });
     tx.set(memberRef(code, uid), freshMember(memberName));
   });
-  try {
-    await online(attempt);
-  } catch (e) {
-    throw e instanceof CircleError ? e : new CircleError('net_err');
-  }
+  await online(attempt);
 }
 
 /* A new name, on the profile and on the member document of every circle, so friends see the new initial. */
@@ -181,11 +177,7 @@ export async function deleteUserData(uid) {
       await batch.commit();
     }
   };
-  try {
-    await online(work(), 20000);
-  } catch (e) {
-    throw e instanceof CircleError ? e : new CircleError('net_err');
-  }
+  await online(work(), 20000);
 }
 
 /* ---------- On the circle page ---------- */
@@ -199,11 +191,7 @@ function removeFromCircle(uid, code) {
 }
 
 export async function leaveCircle(uid, code) {
-  try {
-    await online(removeFromCircle(uid, code));
-  } catch (e) {
-    throw e instanceof CircleError ? e : new CircleError('net_err');
-  }
+  await online(removeFromCircle(uid, code));
 }
 
 /* Presence while on the circle page: `here` marks the member as present between sessions (status idle,
@@ -228,11 +216,7 @@ export async function startSession(code, { focusMin, breakMin }) {
     tx.update(circleRef(code), { phase: 'focus', sessionId, startedAt: serverTimestamp(), focusMin, breakMin });
     return sessionId;
   });
-  try {
-    return await online(attempt);
-  } catch (e) {
-    throw e instanceof CircleError ? e : new CircleError('net_err');
-  }
+  return online(attempt);
 }
 
 /* ---------- On the session page ---------- */

@@ -271,3 +271,23 @@ describe('circles: leaving and deleting my data', () => {
     expect(await read('users/alice')).toBeUndefined();
   });
 });
+
+describe('errors the UI names (CircleError keys)', () => {
+  const as = (uid) => { state.db = dbOf(uid); };
+
+  it("'no_circle' for a code nobody uses, 'full' for a circle of eight", async () => {
+    as('bob');
+    await expect(joinCircle('bob', 'ZZZZ', 'Bob')).rejects.toMatchObject({ key: 'no_circle' });
+    await expect(joinCircle('bob', 'bad', 'Bob')).rejects.toMatchObject({ key: 'no_circle' });
+    const code = await circleWith('m1', ['m2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8']);
+    as('bob');
+    await expect(joinCircle('bob', code, 'Bob')).rejects.toMatchObject({ key: 'full' });
+  });
+
+  it("'net_err' for a write the rules refuse", async () => {
+    const code = await circleWith('alice');
+    as('eve');
+    await expect(startSession(code, PATTERNS['25/5'])).rejects.toMatchObject({ key: 'net_err' });
+    await expect(leaveCircle('eve', code)).rejects.toMatchObject({ key: 'net_err' });
+  });
+});
