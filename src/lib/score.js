@@ -1,9 +1,12 @@
 /* Daira's scoring rules (brief §23). Pure functions: no Firebase, no clock unless one is passed in.
    A day has up to four points (study, breaks, sleep, phone-free); a week, Monday to Sunday, up to 28. */
 import { addDays, dayKey, daysBetween, isoWeekId, weekKeys } from './time.js';
+import { DEFAULT_GOALS } from './goals.js';
 
-export const DEFAULT_GOALS = { studyH: 3, pattern: '50/10', sleepH: 7, phoneFreeH: 1 };
-const BREAK_SHARE = 0.15;
+export { DEFAULT_GOALS };
+
+/* The breaks point: breaks of at least this share of the time studied. */
+export const BREAK_SHARE = 0.15;
 const clamp01 = (v) => (v > 1 ? 1 : v > 0 ? v : 0);
 const num = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
 
@@ -15,6 +18,11 @@ export function dayPoints(day = {}, goals = DEFAULT_GOALS) {
   const sleep = typeof day.sleepH === 'number' && day.sleepH >= goals.sleepH;
   const phoneFree = typeof day.phoneFreeH === 'number' && day.phoneFreeH >= goals.phoneFreeH;
   return { study, breaks, sleep, phoneFree, score: +study + +breaks + +sleep + +phoneFree };
+}
+
+/* The break minutes that earn the breaks point after `studyMin` minutes of study, rounded up. */
+export function breakTargetMin(studyMin) {
+  return Math.ceil(BREAK_SHARE * num(studyMin));
 }
 
 /* How far each goal is reached today, 0..1, for the wheels. Breaks: 15% of the time studied. */

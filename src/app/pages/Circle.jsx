@@ -1,11 +1,9 @@
 /* Circle /circle/:code (brief §18): the ring of members, this week's challenge, the session length and
    Start. Everyone on this page follows a session that starts while they are here. */
-import { useEffect, useRef, useState } from 'react';
-import {
-  Avatar, Button, Card, CodeChip, ConfirmSheet, DotRing, Icon, LiveBadge, Loader, ProgressBar, SegmentedControl, useToast,
-} from '../../ui/index.js';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Avatar, Button, Card, CodeChip, ConfirmSheet, DotRing, FieldError, Icon, LiveBadge, Loader, ProgressBar, SegmentedControl, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
-import { CircleError, heartbeat, joinCircle, leaveCircle, startSession } from '../../firebase/api.js';
+import { ApiError, heartbeat, joinCircle, leaveCircle, startSession } from '../../firebase/api.js';
 import { serverNow } from '../../firebase/clock.js';
 import { USE_EMULATOR } from '../../firebase/init.js';
 import { isCode } from '../../lib/code.js';
@@ -13,16 +11,15 @@ import { getUser } from '../../lib/prefs.js';
 import { sessionState } from '../../lib/session.js';
 import { isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
-import { PATTERNS, cleanGoals, patternOf } from '../goals.js';
-import { initialOf, useCollection, useDocData, useSessionNow, useWidth } from '../hooks.js';
-import { memberStatus } from '../presence.js';
+import { DEFAULT_WEEKLY_GOAL, PATTERN_OPTIONS, cleanGoals, patternOf } from '../goals.js';
+import { useMyName, useSessionNow, useWidth } from '../hooks.js';
+import { useCircle, useCircleWeek, useMembers, useProfile } from '../data.js';
+import { STATUS_WORD, circlePeople } from '../presence.js';
 import { shareText } from '../share.js';
 
 /* ?quick=1, in dev and emulator builds only: a 30 s focus and 15 s break, for the end-to-end tests. */
 const QUICK_ALLOWED = import.meta.env.DEV || USE_EMULATOR;
 const QUICK = { focusMin: 0.5, breakMin: 0.25 };
-const PATTERN_OPTIONS = PATTERNS.map((p) => ({ value: p.value, label: p.value }));
-const STATUS_WORD = { focus: 'focus', break: 'break', left: 'status_left', offline: 'status_offline', idle: 'status_idle' };
 
 /* "More options": a one-item menu. Escape or a tap elsewhere closes it, and focus returns to the button. */
 function MoreMenu({ t, onLeave }) {
@@ -67,16 +64,16 @@ function MoreMenu({ t, onLeave }) {
 }
 
 /* Someone who is not in this circle (a code typed in the address bar, or just after leaving). */
-function NotMember({ t, circle, code, user }) {
+function NotMember({ t, circle, code, uid, name }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   async function join() {
     setBusy(true);
     setErr(null);
     try {
-      await joinCircle(user.uid, code, user.name);
+      await joinCircle(uid, code, name);
     } catch (e) {
-      setErr(e instanceof CircleError ? e.key : 'net_err');
+      setErr(e instanceof ApiError ? e.key : 'net_err');
       setBusy(false);
     }
   }
@@ -86,7 +83,7 @@ function NotMember({ t, circle, code, user }) {
       <h1 className="page-title">{circle.name}</h1>
       <CodeChip code={code} />
       <Button block onClick={join} disabled={busy}>{t('join_action')}</Button>
-      {err ? <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{t(err)}</p> : null}
+      <FieldError>{err ? t(err) : null}</FieldError>
     </div>
   );
 }
@@ -99,15 +96,16 @@ export default function Circle({ params, query }) {
   const uid = user && user.uid;
   const quick = QUICK_ALLOWED && query.get('quick') === '1';
 
-  const circle = useDocData(isCode(code) ? ['circles', code] : null);
+  const circle = useCircle(isCode(code) ? code : null);
   const c = circle.data;
-  const isMember = !!(c && uid && (c.members || []).includes(uid));
-  const members = useCollection(isMember ? ['circles', code, 'members'] : null);
+  const isMember = !!(c && uid && c.members.includes(uid));
+  const members = useMembers(isMember ? code : null);
   const weekId = isoWeekId(new Date());
-  const week = useDocData(isMember ? ['circles', code, 'weeks', weekId] : null);
-  const profile = useDocData(uid ? ['users', uid] : null);
+  const week = useCircleWeek(isMember ? code : null, weekId);
+  const profile = useProfile(uid);
   const [pattern, setPattern] = useState(null); // null: the user's own default, until they pick one here
   const length = patternOf(pattern || cleanGoals(profile.data && profile.data.goals).pattern);
+  const myName = useMyName(uid, profile);
 
   const now = useSessionNow(c);
   const st = sessionState(c, now);
@@ -117,9 +115,10 @@ export default function Circle({ params, query }) {
   const [leaving, setLeaving] = useState(false);
 
   /* Presence: present on arrival, then a heartbeat every minute and whenever the page is shown again. */
+  const arrive = useEffectEvent(() => heartbeat(uid, code, { here: true, name: myName }));
   useEffect(() => {
     if (!isMember) return undefined;
-    heartbeat(uid, code, { here: true, name: user.name });
+    arrive();
     const id = setInterval(() => heartbeat(uid, code), 60000);
     const onShow = () => { if (document.visibilityState === 'visible') heartbeat(uid, code); };
     document.addEventListener('visibilitychange', onShow);
@@ -129,12 +128,12 @@ export default function Circle({ params, query }) {
   /* A session that starts while this page is open takes everyone here to it. One already running when the
      page opened waits for "Join the session". Compared in server time: the opening moment is the phone's
      own clock plus the offset the first heartbeat measured. */
-  const openedAt = useRef(Date.now());
+  const [openedAt] = useState(() => Date.now());
   useEffect(() => {
     if (!isMember || !st.live || leaving) return;
-    const openedServer = openedAt.current + (serverNow() - Date.now());
+    const openedServer = openedAt + (serverNow() - Date.now());
     if (st.startedAt == null || st.startedAt >= openedServer - 1500) navigate(`/circle/${code}/session`); // 1.5 s: clock error
-  }, [isMember, st.live, st.sessionId, st.startedAt, leaving, code]);
+  }, [isMember, st.live, st.sessionId, st.startedAt, leaving, code, openedAt]);
 
   async function share() {
     if ((await shareText(t('share_text', { code }))) === 'copied') toast(t('copied'), 'focus');
@@ -147,7 +146,7 @@ export default function Circle({ params, query }) {
       await startSession(code, quick ? QUICK : { focusMin: length.focusMin, breakMin: length.breakMin });
       navigate(`/circle/${code}/session`); // ours, or the one someone started a moment before
     } catch (e) {
-      toast(t(e instanceof CircleError ? e.key : 'net_err'), 'left');
+      toast(t(e instanceof ApiError ? e.key : 'net_err'), 'left');
       setBusy(false);
     }
   }
@@ -171,21 +170,13 @@ export default function Circle({ params, query }) {
       </div>
     );
   }
-  if (circle.error) return <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{t('net_err')}</p>;
+  if (circle.error) return <FieldError>{t('net_err')}</FieldError>;
   if (!circle.ready || !c) return <div className="center-block"><Loader label={t('loading')} /></div>;
-  if (!isMember && !leaving) return <NotMember t={t} circle={c} code={code} user={user} />;
+  if (!isMember && !leaving) return <NotMember t={t} circle={c} code={code} uid={uid} name={myName} />;
 
-  /* Members in join order; a member document of someone no longer in `members` is ignored. */
-  const people = (c.members || [])
-    .map((id) => members.docs.find((m) => m.id === id))
-    .filter(Boolean)
-    .map((m) => {
-      const status = memberStatus(m, now, st);
-      const name = m.name || '';
-      return { id: m.id, name, you: m.id === uid, initial: initialOf(name), status, label: `${name} · ${t(STATUS_WORD[status])}` };
-    });
+  const people = circlePeople(c, members.data, { uid, now, session: st, t });
   const done = (week.data && week.data.sessionsDone) || 0;
-  const goal = c.weeklyGoal || 10;
+  const goal = c.weeklyGoal || DEFAULT_WEEKLY_GOAL;
   const ringSize = Math.min(340, ringWidth);
 
   return (

@@ -152,13 +152,14 @@ export function StreakDots({ days = [], labels = [], label, className }) {
 /* A ring of ink dots that gathers from scattered positions over 1.2 s, optionally with the wood sukūn
    ring at its centre. Under reduced motion or "Pause motion" it is simply there, already formed. */
 export function FormingRing({ dots = 120, size = 80, sukun = true, className }) {
-  const [scattered, setScattered] = useState(() => !motionPaused());
+  const [startScattered] = useState(() => !motionPaused()); // decided once: the ring forms when it first appears
+  const [scattered, setScattered] = useState(startScattered);
   useEffect(() => {
-    if (!scattered) return undefined;
+    if (!startScattered) return undefined;
     let r2 = 0;
     const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setScattered(false)); });
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
-  }, []); // once: the ring forms when it first appears
+  }, [startScattered]);
   const c = size / 2, R = c - 3;
   const rad = dotRadius(R, dots, 0.42, 0.9, 2.2);
   const circles = [];

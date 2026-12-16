@@ -1,44 +1,25 @@
-/* Small hooks shared by the app pages: live Firestore reads, visibility on screen, and a ticking clock. */
+/* Small hooks shared by the app pages: my name, visibility on screen, a ticking clock, the wake lock. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
-import { fb } from '../firebase/init.js';
-import { onClockChange, serverNow } from '../firebase/clock.js';
+import { clockMeasured, onClockChange, serverNow } from '../firebase/clock.js';
+import { useProfile } from './data.js';
+import { getUser, setUser } from '../lib/prefs.js';
 import { sessionState } from '../lib/session.js';
 
-/* Live data of one document: { data, ready, error }. `path` is an array like ['users', uid], or null to
-   pause listening (the last data stays). */
-export function useDocData(path) {
-  const key = path ? path.join('/') : null;
-  const [state, setState] = useState({ data: null, ready: !key, error: null });
+/* My name (ADR-002): the profile's, else the copy this device keeps (before the profile loads, offline).
+   Used to show it and in what others see (presence, joining, creating a circle). When the profile says
+   otherwise (renamed on another phone), the device copy follows. `profile` is the page's own
+   useProfile(uid) state, if it has one: then no second listener is opened. */
+export function useMyName(uid, profile) {
+  const own = useProfile(uid && !profile ? uid : null);
+  const data = (profile || own).data;
+  const saved = data && data.name ? data.name : null;
   useEffect(() => {
-    if (!key) { setState((s) => ({ ...s, ready: true })); return undefined; } // paused: keep the last data
-    setState((s) => ({ ...s, ready: false }));
-    return onSnapshot(
-      doc(fb().db, key),
-      // 'estimate': a serverTimestamp() just written reads as the local time until the server's arrives
-      (snap) => setState({ data: snap.exists() ? snap.data({ serverTimestamps: 'estimate' }) : null, ready: true, error: null }),
-      (error) => setState({ data: null, ready: true, error }),
-    );
-  }, [key]);
-  return state;
-}
-
-/* Live documents of a collection, optionally filtered by one where() clause:
-   useCollection(['circles'], ['members', 'array-contains', uid]) → { docs: [{ id, ...data }], ready, error }. */
-export function useCollection(path, filter) {
-  const key = path ? path.join('/') + (filter ? '?' + filter.join(' ') : '') : null;
-  const [state, setState] = useState({ docs: [], ready: !key, error: null });
-  useEffect(() => {
-    if (!key) { setState((s) => ({ ...s, ready: true })); return undefined; } // paused: keep the last docs
-    const col = collection(fb().db, path.join('/'));
-    const q = filter ? query(col, where(...filter)) : col;
-    return onSnapshot(
-      q,
-      (snap) => setState({ docs: snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })), ready: true, error: null }),
-      (error) => setState({ docs: [], ready: true, error }),
-    );
-  }, [key]); // the key encodes both path and filter
-  return state;
+    const device = getUser();
+    if (saved && device && device.uid === uid && device.name !== saved) setUser({ uid, name: saved });
+  }, [uid, saved]);
+  if (saved) return saved;
+  const device = getUser();
+  return device && device.uid === uid ? device.name : '';
 }
 
 /* True while the element is on screen (or close to it): live listeners only for what is in view. */
@@ -99,8 +80,41 @@ export function useNow(ms = 60000) {
   return now;
 }
 
-/* First letter of a name, for avatars and member clusters (works for Arabic and accented names). */
-export function initialOf(name) {
-  const first = Array.from(String(name || '').trim())[0] || '·';
-  return first.toLocaleUpperCase();
+/* Keep the screen on while `active`, asking again each time the page comes back (the browser drops the
+   lock when the page is hidden). Not available over plain http (LAN testing): the screen may then sleep. */
+export function useWakeLock(active) {
+  useEffect(() => {
+    if (!active || !navigator.wakeLock) return undefined;
+    let lock = null;
+    let stopped = false;
+    async function request() {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const l = await navigator.wakeLock.request('screen');
+        if (stopped) l.release().catch(() => {});
+        else lock = l;
+      } catch { /* refused (battery saver, permissions): nothing else to do */ }
+    }
+    request();
+    const onShow = () => { if (document.visibilityState === 'visible') request(); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      stopped = true;
+      document.removeEventListener('visibilitychange', onShow);
+      if (lock) lock.release().catch(() => {});
+    };
+  }, [active]);
+}
+
+/* True once this phone's clock offset is measured, or after 4 s without an answer (offline). Until then
+   a phone whose clock is wrong must not conclude the session is over. */
+export function useClockSettled() {
+  const [ok, setOk] = useState(clockMeasured);
+  useEffect(() => {
+    if (ok) return undefined;
+    const off = onClockChange(() => setOk(true));
+    const id = setTimeout(() => setOk(true), 4000);
+    return () => { off(); clearTimeout(id); };
+  }, [ok]);
+  return ok;
 }

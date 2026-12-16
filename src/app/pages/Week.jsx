@@ -8,8 +8,9 @@ import { useLang } from '../../i18n/index.jsx';
 import { getUser, rippledFor, setRippled } from '../../lib/prefs.js';
 import { weekView } from '../../lib/score.js';
 import { dayKey, parseDayKey, weekKeys } from '../../lib/time.js';
-import { GOALS, cleanGoals } from '../goals.js';
-import { useCollection, useDocData, useNow } from '../hooks.js';
+import { DEFAULT_WEEKLY_GOAL, GOALS, cleanGoals } from '../goals.js';
+import { useNow } from '../hooks.js';
+import { useCircleWeek, useDays, useMyCircles, useProfile, useRecords } from '../data.js';
 import { demoWeek } from '../demo.js';
 
 const pct = (v) => `${Math.round(v * 100)}%`;
@@ -24,25 +25,23 @@ function ChallengeRow({ name, done, goal, href }) {
 
 /* A circle's challenge, listened to only for this row. */
 function LiveChallenge({ circle, weekId }) {
-  const week = useDocData(['circles', circle.id, 'weeks', weekId]);
-  const done = (week.data && Number(week.data.sessionsDone)) || 0;
-  return <ChallengeRow name={circle.name} done={done} goal={circle.weeklyGoal || 10} href={`/circle/${circle.id}`} />;
+  const week = useCircleWeek(circle.id, weekId);
+  const done = (week.data && week.data.sessionsDone) || 0;
+  return <ChallengeRow name={circle.name} done={done} goal={circle.weeklyGoal || DEFAULT_WEEKLY_GOAL} href={`/circle/${circle.id}`} />;
+}
+
+/* One ripple of dots around the score when this week beats the best: once per week (every visit in the
+   demo). Mounted when the best is beaten, so it decides then, once, whether this week has rippled yet. */
+function BestRipple({ weekId, demo }) {
+  const [play] = useState(() => demo || !rippledFor(weekId));
+  useEffect(() => { if (!demo) setRippled(weekId); }, [weekId, demo]);
+  return play ? <Ripple dots={56} size={150} /> : null;
 }
 
 function WeekBody({ view, demo, challenges }) {
   const t = useT();
   const { lang } = useLang();
   const { keys } = view;
-
-  /* One ripple of dots around the score when this week beats the best: once per week (every visit in the demo). */
-  const [ripple, setRipple] = useState(false);
-  useEffect(() => {
-    if (!view.newBest) return;
-    if (demo) { setRipple(true); return; }
-    if (rippledFor(view.weekId)) return;
-    setRippled(view.weekId);
-    setRipple(true);
-  }, [view.newBest, view.weekId, demo]);
 
   const labels = Object.fromEntries(GOALS.map((g) => [g.key, t(g.label)]));
   const details = Object.fromEntries(GOALS.map((g) => [g.key, pct(view.averages[g.key])]));
@@ -70,7 +69,7 @@ function WeekBody({ view, demo, challenges }) {
 
           <Card className="week-score-card">
             <div className="week-score">
-              {ripple ? <Ripple dots={56} size={150} /> : null}
+              {view.newBest ? <BestRipple key={view.weekId} weekId={view.weekId} demo={demo} /> : null}
               <bdi className="week-score-value">{view.score}/28</bdi>
             </div>
             <p className="week-best">
@@ -100,7 +99,8 @@ function WeekBody({ view, demo, challenges }) {
 
 function WeekDemo() {
   const now = useNow(60000);
-  const demo = useMemo(() => demoWeek(now), [dayKey(now)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const today = dayKey(now);
+  const demo = useMemo(() => demoWeek(today), [today]);
   const view = weekView(demo);
   const challenges = demo.circles.map((c) => ({
     key: c.id, node: <ChallengeRow name={c.name} done={c.sessionsDone} goal={c.weeklyGoal} />,
@@ -114,21 +114,21 @@ function WeekLive({ uid }) {
   const now = useNow(60000);
   const today = dayKey(now);
   const monday = weekKeys(today)[0];
-  const profile = useDocData(['users', uid]);
-  const records = useDocData(['users', uid, 'records', 'main']);
-  const days = useCollection(['users', uid, 'days'], ['__name__', '>=', monday]);
-  const circles = useCollection(['circles'], ['members', 'array-contains', uid]);
+  const profile = useProfile(uid);
+  const records = useRecords(uid);
+  const days = useDays(uid, monday);
+  const circles = useMyCircles(uid);
 
   if (!profile.ready || !records.ready || !days.ready) {
     return <div className="center-block"><Loader label={t('loading')} /></div>;
   }
   const view = weekView({
     today,
-    days: Object.fromEntries(days.docs.map((d) => [d.id, d])),
+    days: Object.fromEntries(days.data.map((d) => [d.id, d])),
     goals: cleanGoals(profile.data && profile.data.goals),
     records: records.data || {},
   });
-  const challenges = circles.docs
+  const challenges = circles.data
     .slice()
     .sort((a, b) => String(a.name).localeCompare(String(b.name), lang))
     .map((c) => ({ key: c.id, node: <LiveChallenge circle={c} weekId={view.weekId} /> }));

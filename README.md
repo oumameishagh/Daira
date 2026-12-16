@@ -70,9 +70,10 @@ Both work on the deployed `https://` site. On Android Chrome, you can also list 
 
 | Command | What it checks | Time |
 |---|---|---|
-| `npm test` | 123 unit tests: scoring rules, days and ISO weeks, routes and redirects, that the three language files have the same keys, the dot-field and scene geometry, and session timing. | ~2 s |
-| `npm run test:rules` | 20 Firestore security-rules tests. Starts its own Firestore emulator, so stop `npm run emulators` first. | ~10 s |
-| `npm run test:e2e` | 18 browser tests of the acceptance checklist, against a production build and the emulators. | 2–3 min |
+| `npm test` | 172 unit tests: scoring rules, days and ISO weeks, routes and redirects, that the three language files have the same keys, the dot-field and scene geometry, session timing and turns, the document shapes, and that the landing's chunk never loads Firebase. | ~3 s |
+| `npm run test:rules` | 72 Firestore security-rules tests. 27 of them replay every write the app makes, through the real `src/firebase/api.js`, so a rule change that would refuse the current app fails here. Starts its own Firestore emulator, so stop `npm run emulators` first. | ~20 s |
+| `npm run test:e2e` | 20 browser tests of the acceptance checklist, against a production build and the emulators. | 2–3 min |
+| `npm run lint` | ESLint: the recommended rules, React's hooks rules, and which folder may import which. | ~10 s |
 | `npm run build && npm run budget` | The landing's JavaScript must stay at or under 35 KB gzipped (React excluded). | a few seconds |
 
 About `npm run test:e2e`:
@@ -203,29 +204,58 @@ After a later change, run `npm run build` and the deploy command again. Pages al
 
 ```
 src/
+  main.jsx, App.jsx, router.jsx   the entry chunk, with the landing
   landing/      the landing: dots engine, scenes, static shapes
-  app/          pages, sheets and the app's lazy chunk
-  firebase/     setup, every read and write, server clock
-  lib/          scoring, dates and weeks, codes, preferences, sessions
-  ui/           design-system components
+  app/          the app's lazy chunk (app/load.js is its only door)
+    pages/, sheets/   what you see; they read through data.js and write through firebase/api.js
+    data.js           one read hook per thing a page shows: { ready, error, data }
+    session/          the multi-phone session protocol: the tally, the phase writer, the weekly count
+  firebase/     the only code that imports the Firebase SDK
+    paths.js          every Firestore path, in one place
+    live.js           live listeners (used by app/data.js)
+    api.js            every write: own documents, transactions, background
+    clock.js          the server clock offset
+  lib/          pure logic: scoring, sessions and turns, document shapes, goals, names, dates, codes
+  ui/           design-system components (React only)
   i18n/         strings in ar, fr and en
   sw.js         the service worker (built into dist/sw.js)
 tests/
   unit/         vitest
-  rules/        Firestore rules (emulator)
+  rules/        Firestore rules (emulator), including a replay of every write the app makes
   e2e/          Playwright
+docs/decisions/       why it is built this way (ADR-001 to ADR-007)
 firestore.rules       security rules
 firebase.json         hosting headers, rewrites, emulator ports
 ```
+
+**The layers** (ADR-006, checked by `npm run lint` and a unit test):
+
+- `lib/` imports nothing outside `lib/`. `ui/` imports only React.
+- Only `firebase/` imports the Firebase SDK. Pages never build a Firestore path.
+- The entry chunk never loads Firebase or the app, except through `app/load.js`'s dynamic import.
+
+**Reads and writes** (ADR-007):
+
+- A read hook returns `{ ready, error, data }`. `data` has one shape per document (`lib/model.js`): a missing or malformed field reads as `null`, and no default is filled in.
+- A write throws only `ApiError`, whose key the page translates:
+  - writes to your own documents are saved on the device at once, and offline is not an error;
+  - transactions that need the server give up after 8 s;
+  - background writes never throw.
 
 **The data**, all in Firestore:
 
 - `users/{uid}`: the user, with `days/{date}` and `records/main` under it.
 - `circles/{code}`: the circle, with `members/{uid}` and `weeks/{weekId}` under it.
 
-**Who can do what:**
+**Who can do what** (`firestore.rules`, ADR-001):
 
 - You read and write only your own user data.
-- Anyone signed in can read a circle (to join it by code).
-- Only members change a circle, except to add themselves while it has fewer than 8 members.
-- A member's status is written only by that member.
+- Anyone signed in can read a circle (to join it by code), and add themselves while it has fewer than 8 members.
+- A member changes a circle in three ways only:
+  - leaving it;
+  - starting a session with one of the three patterns, at the server's time, when no session is running;
+  - moving its phase forward once the clock has reached it.
+
+  Its name, goal and host never change.
+- A member document is written only by its member, with known fields and values.
+- A circle's weekly count only goes up, by one session at a time, and is never deleted.

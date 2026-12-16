@@ -37,8 +37,11 @@ export function expectFailures(page, on = true) {
 }
 
 export async function goOffline(page, offline = true) {
-  expectFailures(page, offline);
+  // Back online, errors count again only once the network is: a retry that failed while offline (Firestore
+  // keeps trying) must not be counted against the test.
+  if (offline) expectFailures(page, true);
   await page.context().setOffline(offline);
+  if (!offline) expectFailures(page, false);
 }
 
 /* A phone: its own browser context (own storage, own sign-in), 390 × 844 by default. */
@@ -143,6 +146,13 @@ const decode = (v) => ('stringValue' in v ? v.stringValue
 export async function fsPut(path, data) {
   const res = await fetch(FS + path, { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields: encode(data).mapValue.fields }) });
   if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
+}
+
+export async function fsGet(path) {
+  const res = await fetch(FS + path, { headers: ADMIN });
+  if (res.status === 404) return null;
+  const body = await res.json();
+  return decode({ mapValue: { fields: body.fields || {} } });
 }
 
 export async function fsList(path) {

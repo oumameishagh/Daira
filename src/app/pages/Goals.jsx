@@ -1,12 +1,12 @@
 /* Daily goals /goals: four goals with a live preview wheel (brief §15). */
 import { useEffect, useState } from 'react';
-import { Button, Icon, MiniWheel, SegmentedControl, Stepper } from '../../ui/index.js';
+import { Button, FieldError, Icon, MiniWheel, SegmentedControl, Stepper } from '../../ui/index.js';
 import { fmtHours, useT } from '../../i18n/app.js';
 import { useLang } from '../../i18n/index.jsx';
 import { getProfile, saveGoals } from '../../firebase/api.js';
 import { getUser } from '../../lib/prefs.js';
 import { navigate } from '../../router.jsx';
-import { DEFAULT_GOALS, GOALS, PATTERNS, cleanGoals, previewFractions } from '../goals.js';
+import { DEFAULT_GOALS, GOALS, PATTERN_OPTIONS, cleanGoals, previewFractions } from '../goals.js';
 
 export default function Goals({ query }) {
   const t = useT();
@@ -16,13 +16,14 @@ export default function Goals({ query }) {
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const user = getUser();
+  const uid = user && user.uid;
 
   /* Start from the saved goals when there are some (coming back from Settings). */
   useEffect(() => {
     let alive = true;
-    if (user) getProfile(user.uid).then((p) => { if (alive && p && p.goals) setGoals(cleanGoals(p.goals)); }).catch(() => {});
+    if (uid) getProfile(uid).then((p) => { if (alive && p && p.goals) setGoals(cleanGoals(p.goals)); }).catch(() => {});
     return () => { alive = false; };
-  }, [user && user.uid]);
+  }, [uid]);
 
   const set = (field) => (value) => setGoals((g) => ({ ...g, [field]: value }));
 
@@ -64,7 +65,7 @@ export default function Goals({ query }) {
             <span className="goal-control">
               {g.key === 'breaks' ? (
                 <SegmentedControl
-                  options={PATTERNS.map((p) => ({ value: p.value, label: p.value }))}
+                  options={PATTERN_OPTIONS}
                   value={goals.pattern} onChange={set('pattern')} label={t('session_pattern')}
                 />
               ) : (
@@ -81,9 +82,7 @@ export default function Goals({ query }) {
 
       <div className="page-actions">
         <Button block onClick={onSave} disabled={busy}>{t('save')}</Button>
-        {saveError ? (
-          <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{t('save_err')}</p>
-        ) : null}
+        <FieldError>{saveError ? t('save_err') : null}</FieldError>
       </div>
     </div>
   );

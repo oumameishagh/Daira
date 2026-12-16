@@ -1,7 +1,7 @@
 /* Evening check-in (brief §20): two questions, then today's wheel closes on the answers and shows the
    day's score. */
 import { useEffect, useState } from 'react';
-import { BottomSheet, Button, MiniWheel, Stepper, motionPaused } from '../../ui/index.js';
+import { BottomSheet, Button, FieldError, MiniWheel, Stepper, motionPaused } from '../../ui/index.js';
 import { fmtHours, useT } from '../../i18n/app.js';
 import { useLang } from '../../i18n/index.jsx';
 import { saveCheckin } from '../../firebase/api.js';
@@ -13,9 +13,9 @@ const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) 
 /* 0 → 1 over `ms` once `running`; straight to 1 when motion is paused or reduced. */
 function useProgress(running, ms) {
   const [k, setK] = useState(0);
+  const instant = running && motionPaused();
   useEffect(() => {
-    if (!running) return undefined;
-    if (motionPaused()) { setK(1); return undefined; }
+    if (!running || instant) return undefined;
     let raf = 0;
     const t0 = performance.now();
     const step = (now) => {
@@ -25,8 +25,8 @@ function useProgress(running, ms) {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [running, ms]);
-  return k;
+  }, [running, instant, ms]);
+  return instant ? 1 : k;
 }
 
 const mix = (from, to, k) => Object.fromEntries(Object.keys(to).map((g) => [g, from[g] + (to[g] - from[g]) * k]));
@@ -67,7 +67,7 @@ export default function CheckinSheet({ uid, day, goals, onClose }) {
             </MiniWheel>
             <p className="checkin-done-text" role="status">{t('checkin_done')}</p>
           </div>
-          {err ? <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{t('save_err')}</p> : null}
+          <FieldError>{err ? t('save_err') : null}</FieldError>
           <Button block autoFocus onClick={() => onClose(true)}>{t('finish')}</Button>
         </>
       ) : (

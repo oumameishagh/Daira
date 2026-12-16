@@ -2,12 +2,13 @@
 import { useId, useRef } from 'react';
 import { cx, useControllable } from './helpers.js';
 import { Icon } from './Icon.jsx';
+import { FieldError } from './status.jsx';
 
 // Button lives in its own module, so the landing can import it without the app's inputs.
 export { Button } from './Button.jsx';
 
 /* "−  value  +" with 44px round buttons and a mono value. */
-export function Stepper({ value, defaultValue, onChange, min = 0, max = 10, step = 1, unit, format, label, decreaseLabel, increaseLabel, className }) {
+export function Stepper({ value, defaultValue, onChange, min = 0, max = 10, step = 1, unit, format, label, decreaseLabel, increaseLabel, disabled, className }) {
   const [v, setV] = useControllable(value, defaultValue != null ? defaultValue : min, onChange);
   const fmt = (n) => (format ? format(n) : String(n) + (unit ? ' ' + unit : ''));
   function set(n) {
@@ -17,11 +18,11 @@ export function Stepper({ value, defaultValue, onChange, min = 0, max = 10, step
   }
   return (
     <div className={cx('dr-stepper', className)} role="group" aria-label={label}>
-      <button type="button" className="dr-stepper-btn" onClick={() => set(v - step)} disabled={v <= min} aria-label={decreaseLabel || 'Decrease'}>
+      <button type="button" className="dr-stepper-btn" onClick={() => set(v - step)} disabled={disabled || v <= min} aria-label={decreaseLabel || 'Decrease'}>
         <Icon name="minus" size={20} />
       </button>
       <bdi className="dr-stepper-value" aria-live="polite">{fmt(v)}</bdi>
-      <button type="button" className="dr-stepper-btn" onClick={() => set(v + step)} disabled={v >= max} aria-label={increaseLabel || 'Increase'}>
+      <button type="button" className="dr-stepper-btn" onClick={() => set(v + step)} disabled={disabled || v >= max} aria-label={increaseLabel || 'Increase'}>
         <Icon name="plus" size={20} />
       </button>
     </div>
@@ -105,7 +106,7 @@ export function CodeInput({ length = 4, value, defaultValue, onChange, error, la
   return (
     <div className={cx('dr-code', className)}>
       <div className="dr-code-boxes" dir="ltr" role="group" aria-label={label}>{boxes}</div>
-      {error ? <p id={errId} className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{error}</p> : null}
+      <FieldError id={errId}>{error}</FieldError>
     </div>
   );
 }
@@ -121,7 +122,7 @@ export function TextField({ label, error, className, id, ...rest }) {
         type="text" {...rest} id={fid} className={cx('dr-input', error && 'has-error')}
         aria-invalid={error ? true : undefined} aria-describedby={error ? fid + '-err' : undefined}
       />
-      {error ? <p id={fid + '-err'} className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{error}</p> : null}
+      <FieldError id={fid + '-err'}>{error}</FieldError>
     </div>
   );
 }

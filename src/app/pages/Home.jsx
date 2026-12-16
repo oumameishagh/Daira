@@ -1,6 +1,6 @@
 /* Home /home: greeting, today's balance, my circles (brief §16). */
 import { useEffect, useRef, useState } from 'react';
-import { Avatar, Button, Card, CodeChip, FormingRing, Icon, LiveBadge, Loader, MiniWheel, ProgressBar } from '../../ui/index.js';
+import { Avatar, Button, Card, CodeChip, FieldError, FormingRing, Icon, LiveBadge, Loader, MiniWheel, ProgressBar } from '../../ui/index.js';
 import { fmtDuration, useT } from '../../i18n/app.js';
 import { useLang } from '../../i18n/index.jsx';
 import { getUser } from '../../lib/prefs.js';
@@ -8,9 +8,12 @@ import { dayKey, isoWeekId } from '../../lib/time.js';
 import { dayFractions, dayPoints } from '../../lib/score.js';
 import { sessionState } from '../../lib/session.js';
 import { serverNow } from '../../firebase/clock.js';
-import { GOALS, cleanGoals } from '../goals.js';
-import { initialOf, useCollection, useDocData, useInView, useNow } from '../hooks.js';
-import { studyingCount } from '../presence.js';
+import { DEFAULT_WEEKLY_GOAL, GOALS, cleanGoals } from '../goals.js';
+import { breakTargetMin } from '../../lib/score.js';
+import { useInView, useMyName, useNow } from '../hooks.js';
+import { useCircleWeek, useDay, useMembers, useMyCircles, useProfile } from '../data.js';
+import { initialOf } from '../../lib/names.js';
+import { orderedMembers, studyingCount } from '../presence.js';
 import CheckinSheet from '../sheets/CheckinSheet.jsx';
 import CreateJoinSheet from '../sheets/CreateJoinSheet.jsx';
 
@@ -20,7 +23,7 @@ function goalLines(lang, d, goals) {
   const hours = (h) => (typeof h === 'number' ? dur(h * 60) : '—');
   return {
     study: `${dur(d.studyMin)} / ${dur(goals.studyH * 60)}`,
-    breaks: d.studyMin > 0 ? `${dur(d.breakMin)} / ${dur(Math.ceil(0.15 * d.studyMin))}` : dur(d.breakMin),
+    breaks: d.studyMin > 0 ? `${dur(d.breakMin)} / ${dur(breakTargetMin(d.studyMin))}` : dur(d.breakMin),
     sleep: `${hours(d.sleepH)} / ${hours(goals.sleepH)}`,
     phoneFree: `${hours(d.phoneFreeH)} / ${hours(goals.phoneFreeH)}`,
   };
@@ -52,15 +55,14 @@ function TodayCard({ t, lang, day, goals, cardRef }) {
 /* One circle: listens to its members and this week's challenge only while the card is on screen. */
 function CircleCard({ t, circle, weekId, now }) {
   const [ref, inView] = useInView();
-  const members = useCollection(inView ? ['circles', circle.id, 'members'] : null);
-  const week = useDocData(inView ? ['circles', circle.id, 'weeks', weekId] : null);
+  const members = useMembers(inView ? circle.id : null);
+  const week = useCircleWeek(inView ? circle.id : null, weekId);
   const session = sessionState(circle, now); // a session nobody ended has simply run out
   const live = session.live;
-  // Member docs of people still in the circle, in join order (a doc left behind by a failed leave is ignored).
-  const current = (circle.members || []).map((id) => members.docs.find((m) => m.id === id)).filter(Boolean);
+  const current = orderedMembers(circle.members, members.data);
   const studying = studyingCount(current, now, session);
   const done = (week.data && week.data.sessionsDone) || 0;
-  const goal = circle.weeklyGoal || 10;
+  const goal = circle.weeklyGoal || DEFAULT_WEEKLY_GOAL;
   return (
     <Card as="a" href={`/circle/${circle.id}`} className="card-link circle-card" ref={ref}>
       <div className="circle-card-head">
@@ -108,9 +110,9 @@ export default function Home() {
   const now = useNow(60000);
   const today = dayKey(now);
   const weekId = isoWeekId(now);
-  const profile = useDocData(uid ? ['users', uid] : null);
-  const day = useDocData(uid ? ['users', uid, 'days', today] : null);
-  const circles = useCollection(uid ? ['circles'] : null, uid ? ['members', 'array-contains', uid] : null);
+  const profile = useProfile(uid);
+  const day = useDay(uid, today);
+  const circles = useMyCircles(uid);
   const [sheet, setSheet] = useState(null); // 'create' | 'join': which tab the sheet opens on
   const [checkin, setCheckin] = useState(false);
   const todayRef = useRef(null);
@@ -122,9 +124,9 @@ export default function Home() {
     if (todayRef.current) todayRef.current.focus({ preventScroll: true });
   }, [checkin]);
 
-  const name = (profile.data && profile.data.name) || (user && user.name) || '';
+  const name = useMyName(uid, profile);
   const goals = cleanGoals(profile.data && profile.data.goals);
-  const list = circles.docs.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), lang));
+  const list = circles.data.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), lang));
 
   return (
     <div className="home">
@@ -140,7 +142,7 @@ export default function Home() {
       {!circles.ready ? (
         <div className="center-block"><Loader label={t('loading')} /></div>
       ) : circles.error ? (
-        <p className="dr-field-error" role="alert"><span className="dr-err-dot" aria-hidden="true" />{t('net_err')}</p>
+        <FieldError>{t('net_err')}</FieldError>
       ) : list.length ? (
         <section className="home-section" aria-labelledby="my-circles">
           <h2 id="my-circles" className="section-title">{t('my_circles')}</h2>
