@@ -5,6 +5,7 @@ import {
   setDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { fb } from './init.js';
+import { paths } from './paths.js';
 import { addDays, dayKey } from '../lib/time.js';
 import { scoreUpdate } from '../lib/score.js';
 import { DEFAULT_GOALS } from '../lib/goals.js';
@@ -15,9 +16,9 @@ import { clockReady, serverNow, stampAndCalibrate } from './clock.js';
 /* How many past days a recompute loads (streaks older than this continue from records.streakStart). */
 export const WINDOW_DAYS = 120;
 
-export const userRef = (uid) => doc(fb().db, 'users', uid);
-export const dayRef = (uid, key) => doc(fb().db, 'users', uid, 'days', key);
-export const recordsRef = (uid) => doc(fb().db, 'users', uid, 'records', 'main');
+export const userRef = (uid) => doc(fb().db, ...paths.user(uid));
+export const dayRef = (uid, key) => doc(fb().db, ...paths.day(uid, key));
+export const recordsRef = (uid) => doc(fb().db, ...paths.records(uid));
 
 /* A write is saved on the device at once and sent when the network allows. Wait for the server up to
    `ms`, then carry on: on a slow connection the user should not stare at a button. */
@@ -53,7 +54,7 @@ export async function recomputeScores(uid, { goals, now = new Date() } = {}) {
   const today = dayKey(now);
   const windowStart = addDays(today, -WINDOW_DAYS);
   const [daysSnap, recSnap, userSnap] = await Promise.all([
-    getDocs(query(collection(db, 'users', uid, 'days'), where(documentId(), '>=', windowStart))),
+    getDocs(query(collection(db, ...paths.days(uid)), where(documentId(), '>=', windowStart))),
     getDoc(recordsRef(uid)),
     goals ? null : getDoc(userRef(uid)),
   ]);
@@ -89,8 +90,8 @@ export async function saveCheckin(uid, { sleepH, phoneFreeH }, now = new Date())
 /* ---------- Circles ---------- */
 
 export const MAX_MEMBERS = 8;
-export const circleRef = (code) => doc(fb().db, 'circles', code);
-export const memberRef = (code, uid) => doc(fb().db, 'circles', code, 'members', uid);
+export const circleRef = (code) => doc(fb().db, ...paths.circle(code));
+export const memberRef = (code, uid) => doc(fb().db, ...paths.member(code, uid));
 
 /* A reason the UI shows as one sentence: 'no_circle', 'full' or 'net_err' (the i18n key). */
 export class CircleError extends Error {
@@ -158,7 +159,7 @@ export async function joinCircle(uid, code, memberName) {
 export async function saveName(uid, name) {
   const { db } = fb();
   await saveProfile(uid, { name });
-  const circles = await getDocs(query(collection(db, 'circles'), where('members', 'array-contains', uid)));
+  const circles = await getDocs(query(collection(db, ...paths.circles()), where('members', 'array-contains', uid)));
   if (circles.empty) return;
   const batch = writeBatch(db);
   circles.forEach((c) => batch.set(memberRef(c.id, uid), { name }, { merge: true }));
@@ -173,9 +174,9 @@ export async function saveName(uid, name) {
 export async function deleteUserData(uid) {
   const { db } = fb();
   const work = async () => {
-    const circles = await getDocs(query(collection(db, 'circles'), where('members', 'array-contains', uid)));
+    const circles = await getDocs(query(collection(db, ...paths.circles()), where('members', 'array-contains', uid)));
     for (const c of circles.docs) await removeFromCircle(uid, c.id);
-    const days = await getDocs(collection(db, 'users', uid, 'days'));
+    const days = await getDocs(collection(db, ...paths.days(uid)));
     const refs = [...days.docs.map((d) => d.ref), recordsRef(uid), userRef(uid)];
     for (let i = 0; i < refs.length; i += 400) { // a batch holds at most 500 writes
       const batch = writeBatch(db);
@@ -277,7 +278,7 @@ export function advancePhase(code, sessionId, target) {
   });
 }
 
-export const weekRef = (code, weekId) => doc(fb().db, 'circles', code, 'weeks', weekId);
+export const weekRef = (code, weekId) => doc(fb().db, ...paths.week(code, weekId));
 
 /* A session the circle completed counts once towards its weekly challenge: +1 to sessionsDone only if the
    sessionId is not in countedSessions yet, so any phone may try and the circle still gets exactly one. */
