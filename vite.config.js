@@ -42,6 +42,29 @@ function jsonSection() {
   };
 }
 
+/* index.html: the hero (scene 1's heading, lines and hint) in the three languages, written into #root with the
+   landing's own classes, so the first paint shows the text in its final place before any JavaScript runs.
+   The inline style in index.html shows only the visitor's language, and only on "/". React replaces it. */
+function prerenderHero() {
+  const MARKER = '<!-- pre-hero -->';
+  const esc = (str) => str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return {
+    name: 'daira-prerender-hero',
+    transformIndexHtml(html) {
+      if (!html.includes(MARKER)) return html;
+      const blocks = ['ar', 'fr', 'en'].map((lang) => {
+        const file = new URL(`./src/i18n/${lang}.json`, import.meta.url);
+        const t = JSON.parse(readFileSync(file, 'utf8')).landing;
+        return `<div class="landing pre-hero" lang="${lang}"><main><section class="scene scene-1"><div class="scene-frame">`
+          + `<div class="scene-text"><h1>${esc(t.h1)}</h1><p>${esc(t.hero_sub)}</p>`
+          + `<p class="hero-complete" aria-hidden="true">${esc(t.complete)}</p></div><p class="hero-hint">${esc(t.hint)}</p>`
+          + '</div></section></main></div>';
+      });
+      return html.replace(MARKER, blocks.join(''));
+    },
+  };
+}
+
 /* dist/sw.js: the service worker in src/sw.js with this build filled in: an id that changes whenever a file
    changes (it names the cache) and the list of every JS and CSS file (to refresh, after an update, the chunks
    a visitor had cached). Written by hand, so no PWA plugin. */
@@ -63,7 +86,7 @@ function serviceWorker() {
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
 export default defineConfig({
-  plugins: [jsonSection(), react(), serviceWorker()],
+  plugins: [jsonSection(), react(), prerenderHero(), serviceWorker()],
   define: { __APP_VERSION__: JSON.stringify(version) }, // shown in the Settings footer
   build: {
     target: 'es2020',

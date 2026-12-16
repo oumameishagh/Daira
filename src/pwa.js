@@ -6,11 +6,16 @@ export function registerServiceWorker() {
     const firstVisit = !navigator.serviceWorker.controller;
     navigator.serviceWorker.register('/sw.js').then(() => {
       if (!firstVisit) return;
-      // This page loaded before the worker existed: hand it the files already loaded, to cache them too.
+      // This page loaded before the worker existed: hand it the files already loaded, to cache them too,
+      // and those still loading (the app chunk can still be on its way) as they arrive.
       navigator.serviceWorker.ready.then((reg) => {
         const own = location.origin + '/assets/';
-        const urls = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(own));
-        if (reg.active) reg.active.postMessage({ type: 'warm', urls });
+        const send = (entries) => {
+          const urls = entries.map((e) => e.name).filter((u) => u.startsWith(own));
+          if (urls.length && reg.active) reg.active.postMessage({ type: 'warm', urls });
+        };
+        send(performance.getEntriesByType('resource'));
+        new PerformanceObserver((list) => send(list.getEntries())).observe({ type: 'resource' });
       });
     }).catch(() => {});
   };

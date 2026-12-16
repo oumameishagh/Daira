@@ -22,7 +22,9 @@
     "pause_motion": "Mettre l'animation en pause",
     "resume_motion": "Reprendre l'animation",
     "language": "Langue",
-    "home_link": "Daira, accueil"
+    "home_link": "Daira, accueil",
+    "load_err": "Daira n'a pas pu se charger. Vérifie ta connexion et réessaie.",
+    "retry": "Réessayer"
   },
   "app": {
     "continue": "Continuer",

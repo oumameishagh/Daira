@@ -18,6 +18,9 @@ const FONTS = PREFIX + 'fonts';
 const SHELL = '/index.html';
 const NAV_TIMEOUT = 3000;
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+/* A saved file answers its URL whatever the Vary header says (vite preview sends "Vary: Origin", and a
+   script's request carries headers the saved one did not): hashed files and font URLs never change. */
+const ANY = { ignoreVary: true };
 
 self.addEventListener('install', (event) => {
   event.waitUntil(precache());
@@ -64,7 +67,7 @@ self.addEventListener('message', (event) => {
   }
   if (!paths) return;
   event.waitUntil(caches.open(CACHE).then((cache) => Promise.all(
-    paths.map((p) => cache.match(p).then((hit) => hit || cache.add(p))),
+    paths.map((p) => cache.match(p, ANY).then((hit) => hit || cache.add(p))),
   )).catch(() => {}));
 });
 
@@ -116,7 +119,7 @@ const isHtml = (res) => (res.headers.get('content-type') || '').startsWith('text
 
 async function cacheFirst(event) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(event.request);
+  const hit = await cache.match(event.request, ANY);
   if (hit) return hit;
   const res = await fetch(event.request);
   // Firebase Hosting answers a file that no longer exists with index.html: never keep that as a script.
@@ -126,7 +129,7 @@ async function cacheFirst(event) {
 
 async function staleWhileRevalidate(event) {
   const cache = await caches.open(FONTS);
-  const hit = await cache.match(event.request);
+  const hit = await cache.match(event.request, ANY);
   const fresh = fetch(event.request).then((res) => {
     // The stylesheet is fetched without CORS, so its response is opaque (status 0): kept as well.
     if (res.ok || res.type === 'opaque') event.waitUntil(cache.put(event.request, res.clone()));

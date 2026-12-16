@@ -22,7 +22,9 @@
     "pause_motion": "Pause motion",
     "resume_motion": "Resume motion",
     "language": "Language",
-    "home_link": "Daira, home"
+    "home_link": "Daira, home",
+    "load_err": "Daira could not load. Check your connection and try again.",
+    "retry": "Try again"
   },
   "app": {
     "continue": "Continue",

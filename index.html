@@ -26,11 +26,25 @@
         if (!lang) { var n = (navigator.language || '').toLowerCase(); lang = n.indexOf('ar') === 0 ? 'ar' : n.indexOf('fr') === 0 ? 'fr' : 'en'; }
         d.lang = lang; d.dir = lang === 'ar' ? 'rtl' : 'ltr';
         if (still) d.setAttribute('data-motion', 'paused');
+        if (location.pathname === '/') {
+          /* The pre-rendered hero's hint shows only if the landing will move: the same rules as
+             systemReason() in src/landing/motion.js, plus the visitor's own pause. */
+          var c = navigator.connection || {}, mq = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)');
+          d.setAttribute('data-pre', lang);
+          if (still || (mq && mq.matches) || c.saveData || /2g$/.test(c.effectiveType || '')) d.setAttribute('data-pre-still', '');
+        }
       })();
     </script>
+    <style>
+      /* The hero's text is written into this page at build time (vite.config.js), so the first paint shows it
+         without waiting for the JavaScript: only on "/", only in the visitor's language. React replaces it. */
+      .pre-hero { display: none; }
+      html[data-pre="ar"] .pre-hero[lang="ar"], html[data-pre="fr"] .pre-hero[lang="fr"], html[data-pre="en"] .pre-hero[lang="en"] { display: block; }
+      html[data-pre-still] .pre-hero .hero-hint { display: none; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!-- pre-hero --></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

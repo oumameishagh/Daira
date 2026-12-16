@@ -21,3 +21,5 @@ a { color: var(--primary); }
 bdi { unicode-bidi: isolate; }
 .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .app-loading { min-block-size: 100dvh; display: grid; place-items: center; }
+.app-load-failed > div { display: grid; gap: var(--space-4); justify-items: center; max-inline-size: 320px; padding-inline: var(--space-5); text-align: center; }
+.app-load-failed p { color: var(--ink); }

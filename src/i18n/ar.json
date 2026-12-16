@@ -22,7 +22,9 @@
     "pause_motion": "إيقاف الحركة",
     "resume_motion": "تشغيل الحركة",
     "language": "اللغة",
-    "home_link": "Daira، الصفحة الرئيسية"
+    "home_link": "Daira، الصفحة الرئيسية",
+    "load_err": "تعذّر تحميل Daira. تحقق من الاتصال وحاول مجددًا.",
+    "retry": "حاول مجددًا"
   },
   "app": {
     "continue": "متابعة",
