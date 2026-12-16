@@ -10,7 +10,7 @@ import { sessionState } from '../../lib/session.js';
 import { serverNow } from '../../firebase/clock.js';
 import { DEFAULT_WEEKLY_GOAL, GOALS, cleanGoals } from '../goals.js';
 import { breakTargetMin } from '../../lib/score.js';
-import { useCollection, useDocData, useInView, useNow } from '../hooks.js';
+import { useCollection, useDocData, useInView, useMyName, useNow } from '../hooks.js';
 import { initialOf } from '../../lib/names.js';
 import { orderedMembers, studyingCount } from '../presence.js';
 import CheckinSheet from '../sheets/CheckinSheet.jsx';
@@ -123,7 +123,7 @@ export default function Home() {
     if (todayRef.current) todayRef.current.focus({ preventScroll: true });
   }, [checkin]);
 
-  const name = (profile.data && profile.data.name) || (user && user.name) || '';
+  const name = useMyName(uid, profile);
   const goals = cleanGoals(profile.data && profile.data.goals);
   const list = circles.docs.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), lang));
 

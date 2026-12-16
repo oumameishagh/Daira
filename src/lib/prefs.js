@@ -3,7 +3,7 @@
 
 const USER = 'daira.user';
 const MOTION = 'daira.motion';
-const LANG = 'daira.lang';
+// daira.lang belongs to src/i18n (ADR-002); clearAll still removes it with every other daira.* key.
 
 function read(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -15,17 +15,20 @@ function write(key, value) {
   } catch { /* not remembered, nothing else to do */ }
 }
 
-/* The saved user: { uid, name, lang }. Decides the route guards without waiting for the network. */
+/* The user this device is signed in as: { uid, name }. Read synchronously, so the route guards decide
+   without waiting for the network. The name is a copy: the profile in Firestore owns it (ADR-002), and
+   useMyName refreshes the copy. A `lang` saved by an older version is ignored. */
 export function getUser() {
   try {
     const u = JSON.parse(read(USER));
-    return u && typeof u.uid === 'string' ? u : null;
+    if (!u || typeof u.uid !== 'string') return null;
+    return { uid: u.uid, name: typeof u.name === 'string' ? u.name : '' };
   } catch {
     return null;
   }
 }
 export function setUser(user) {
-  write(USER, user ? JSON.stringify(user) : null);
+  write(USER, user ? JSON.stringify({ uid: user.uid, name: user.name || '' }) : null);
 }
 
 export function isMotionPaused() {
@@ -51,7 +54,6 @@ export function setRippled(weekId) {
 export function clearAll() {
   write(USER, null);
   write(MOTION, null);
-  write(LANG, null);
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);

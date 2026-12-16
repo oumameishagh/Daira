@@ -1,6 +1,6 @@
 /* Circle /circle/:code (brief §18): the ring of members, this week's challenge, the session length and
    Start. Everyone on this page follows a session that starts while they are here. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Avatar, Button, Card, CodeChip, ConfirmSheet, DotRing, FieldError, Icon, LiveBadge, Loader, ProgressBar, SegmentedControl, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
 import { CircleError, heartbeat, joinCircle, leaveCircle, startSession } from '../../firebase/api.js';
@@ -12,7 +12,7 @@ import { sessionState } from '../../lib/session.js';
 import { isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
 import { DEFAULT_WEEKLY_GOAL, PATTERN_OPTIONS, cleanGoals, patternOf } from '../goals.js';
-import { useCollection, useDocData, useSessionNow, useWidth } from '../hooks.js';
+import { useCollection, useDocData, useMyName, useSessionNow, useWidth } from '../hooks.js';
 import { STATUS_WORD, circlePeople } from '../presence.js';
 import { shareText } from '../share.js';
 
@@ -63,14 +63,14 @@ function MoreMenu({ t, onLeave }) {
 }
 
 /* Someone who is not in this circle (a code typed in the address bar, or just after leaving). */
-function NotMember({ t, circle, code, user }) {
+function NotMember({ t, circle, code, uid, name }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   async function join() {
     setBusy(true);
     setErr(null);
     try {
-      await joinCircle(user.uid, code, user.name);
+      await joinCircle(uid, code, name);
     } catch (e) {
       setErr(e instanceof CircleError ? e.key : 'net_err');
       setBusy(false);
@@ -104,6 +104,7 @@ export default function Circle({ params, query }) {
   const profile = useDocData(uid ? ['users', uid] : null);
   const [pattern, setPattern] = useState(null); // null: the user's own default, until they pick one here
   const length = patternOf(pattern || cleanGoals(profile.data && profile.data.goals).pattern);
+  const myName = useMyName(uid, profile);
 
   const now = useSessionNow(c);
   const st = sessionState(c, now);
@@ -113,9 +114,10 @@ export default function Circle({ params, query }) {
   const [leaving, setLeaving] = useState(false);
 
   /* Presence: present on arrival, then a heartbeat every minute and whenever the page is shown again. */
+  const arrive = useEffectEvent(() => heartbeat(uid, code, { here: true, name: myName }));
   useEffect(() => {
     if (!isMember) return undefined;
-    heartbeat(uid, code, { here: true, name: user.name });
+    arrive();
     const id = setInterval(() => heartbeat(uid, code), 60000);
     const onShow = () => { if (document.visibilityState === 'visible') heartbeat(uid, code); };
     document.addEventListener('visibilitychange', onShow);
@@ -169,7 +171,7 @@ export default function Circle({ params, query }) {
   }
   if (circle.error) return <FieldError>{t('net_err')}</FieldError>;
   if (!circle.ready || !c) return <div className="center-block"><Loader label={t('loading')} /></div>;
-  if (!isMember && !leaving) return <NotMember t={t} circle={c} code={code} user={user} />;
+  if (!isMember && !leaving) return <NotMember t={t} circle={c} code={code} uid={uid} name={myName} />;
 
   const people = circlePeople(c, members.docs, { uid, now, session: st, t });
   const done = (week.data && week.data.sessionsDone) || 0;

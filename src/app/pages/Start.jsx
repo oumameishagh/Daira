@@ -33,7 +33,7 @@ export default function Start() {
     try {
       const user = await ensureSignedIn();
       await createProfile(user.uid, { name: clean, lang });
-      setUser({ uid: user.uid, name: clean, lang });
+      setUser({ uid: user.uid, name: clean });
       navigate('/goals');
     } catch {
       setNetError(true);

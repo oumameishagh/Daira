@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { fb } from '../firebase/init.js';
 import { onClockChange, serverNow } from '../firebase/clock.js';
+import { getUser, setUser } from '../lib/prefs.js';
 import { sessionState } from '../lib/session.js';
 
 /* Live data of one document: { data, ready, error }. `path` is an array like ['users', uid], or null to
@@ -39,6 +40,23 @@ export function useCollection(path, filter) {
     );
   }, [key]); // the key encodes both path and filter
   return state;
+}
+
+/* My name (ADR-002): the profile's, else the copy this device keeps (before the profile loads, offline).
+   Used to show it and in what others see (presence, joining, creating a circle). When the profile says
+   otherwise (renamed on another phone), the device copy follows. `profile` is the page's own live
+   users/{uid} state, if it has one: then no second listener is opened. */
+export function useMyName(uid, profile) {
+  const own = useDocData(uid && !profile ? ['users', uid] : null);
+  const data = (profile || own).data;
+  const saved = data && typeof data.name === 'string' && data.name ? data.name : null;
+  useEffect(() => {
+    const device = getUser();
+    if (saved && device && device.uid === uid && device.name !== saved) setUser({ uid, name: saved });
+  }, [uid, saved]);
+  if (saved) return saved;
+  const device = getUser();
+  return device && device.uid === uid ? device.name : '';
 }
 
 /* True while the element is on screen (or close to it): live listeners only for what is in view. */

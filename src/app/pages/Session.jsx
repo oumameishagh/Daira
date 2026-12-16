@@ -14,7 +14,7 @@ import { getUser } from '../../lib/prefs.js';
 import { sessionEnd, sessionState, splitSpan } from '../../lib/session.js';
 import { dayKey, isoWeekId } from '../../lib/time.js';
 import { navigate } from '../../router.jsx';
-import { useCollection, useDocData, useSessionNow, useWidth } from '../hooks.js';
+import { useCollection, useDocData, useMyName, useSessionNow, useWidth } from '../hooks.js';
 import { circlePeople } from '../presence.js';
 import { closeTally, hasOpenTally, readTally, saveTally } from '../tally.js';
 import SummarySheet from '../sheets/SummarySheet.jsx';
@@ -69,6 +69,7 @@ export default function Session({ params }) {
   const code = String(params.code || '').toUpperCase();
   const user = getUser();
   const uid = user && user.uid;
+  const myName = useMyName(uid);
 
   const circle = useDocData(isCode(code) ? ['circles', code] : null);
   const c = circle.data;
@@ -131,7 +132,7 @@ export default function Session({ params }) {
     };
     flushRef.current = flush;
 
-    enterSession(uid, code, { sessionId: sid, status: mark !== null ? phaseRef.current : 'left', name: user.name });
+    enterSession(uid, code, { sessionId: sid, status: mark !== null ? phaseRef.current : 'left', name: myName });
     const onVisibility = () => {
       if (done.current) return;
       if (document.visibilityState === 'hidden') {

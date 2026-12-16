@@ -9,7 +9,7 @@ import { forgetDevice } from '../../firebase/init.js';
 import { PERSON_NAME_MAX, cleanName } from '../../lib/names.js';
 import { clearAll, getUser, isMotionPaused, setMotionPaused, setUser } from '../../lib/prefs.js';
 import { PATTERN_OPTIONS, cleanGoals } from '../goals.js';
-import { useDocData } from '../hooks.js';
+import { useDocData, useMyName } from '../hooks.js';
 
 
 /* Name with an Edit button; editing swaps in a field with Save and Cancel (Escape cancels). Focus goes to
@@ -93,7 +93,7 @@ export default function Settings() {
   const user = getUser();
   const uid = user && user.uid;
   const profile = useDocData(uid ? ['users', uid] : null);
-  const name = (profile.data && profile.data.name) || (user && user.name) || '';
+  const name = useMyName(uid, profile);
   const goals = cleanGoals(profile.data && profile.data.goals);
   const [motionPaused, setMotion] = useState(isMotionPaused);
   const [confirming, setConfirming] = useState(false);
@@ -104,7 +104,7 @@ export default function Settings() {
   async function rename(next) {
     try {
       await saveName(uid, next);
-      setUser({ ...getUser(), name: next });
+      setUser({ uid, name: next });
       toast(t('saved'), 'focus');
       return true;
     } catch {
@@ -115,7 +115,6 @@ export default function Settings() {
 
   function changeLang(next) {
     setLang(next);
-    setUser({ ...getUser(), lang: next });
     saveProfile(uid, { lang: next }).catch(failed);
   }
 

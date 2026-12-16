@@ -6,13 +6,14 @@ import { useT } from '../../i18n/app.js';
 import { CircleError, createCircle, joinCircle } from '../../firebase/api.js';
 import { CIRCLE_NAME_MAX, cleanName } from '../../lib/names.js';
 import { getUser } from '../../lib/prefs.js';
+import { useMyName } from '../hooks.js';
 import { navigate } from '../../router.jsx';
 import { DEFAULT_WEEKLY_GOAL, WEEKLY_GOAL_RANGE } from '../goals.js';
 import { shareText } from '../share.js';
 
 const reason = (e) => (e instanceof CircleError ? e.key : 'net_err');
 
-function CreateForm({ t, user, hidden, onCreated }) {
+function CreateForm({ t, user, memberName, hidden, onCreated }) {
   const [name, setName] = useState('');
   const [goal, setGoal] = useState(DEFAULT_WEEKLY_GOAL);
   const [nameErr, setNameErr] = useState(false);
@@ -27,7 +28,7 @@ function CreateForm({ t, user, hidden, onCreated }) {
     setBusy(true);
     setErr(null);
     try {
-      const code = await createCircle(user.uid, { name: clean, weeklyGoal: goal, memberName: user.name });
+      const code = await createCircle(user.uid, { name: clean, weeklyGoal: goal, memberName });
       onCreated({ code, name: clean });
     } catch (e2) {
       setErr(reason(e2));
@@ -55,7 +56,7 @@ function CreateForm({ t, user, hidden, onCreated }) {
   );
 }
 
-function JoinForm({ t, user, hidden, onJoined }) {
+function JoinForm({ t, user, memberName, hidden, onJoined }) {
   const [code, setCode] = useState('');
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -66,7 +67,7 @@ function JoinForm({ t, user, hidden, onJoined }) {
     setBusy(true);
     setErr(null);
     try {
-      await joinCircle(user.uid, code, user.name);
+      await joinCircle(user.uid, code, memberName);
       onJoined(code);
     } catch (e2) {
       setErr(reason(e2));
@@ -118,6 +119,7 @@ function Created({ t, circle, onOpen }) {
 export default function CreateJoinSheet({ tab: firstTab = 'create', onClose }) {
   const t = useT();
   const user = getUser();
+  const myName = useMyName(user && user.uid);
   const [tab, setTab] = useState(firstTab);
   const [created, setCreated] = useState(null);
   const formsRef = useRef(null);
@@ -146,8 +148,8 @@ export default function CreateJoinSheet({ tab: firstTab = 'create', onClose }) {
             options={[{ value: 'create', label: t('create') }, { value: 'join', label: t('join') }]}
           />
           <div className="sheet-forms" ref={formsRef}>
-            <CreateForm t={t} user={user} hidden={tab !== 'create'} onCreated={setCreated} />
-            <JoinForm t={t} user={user} hidden={tab !== 'join'} onJoined={openCircle} />
+            <CreateForm t={t} user={user} memberName={myName} hidden={tab !== 'create'} onCreated={setCreated} />
+            <JoinForm t={t} user={user} memberName={myName} hidden={tab !== 'join'} onJoined={openCircle} />
           </div>
         </>
       )}
