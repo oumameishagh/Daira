@@ -93,7 +93,7 @@ The checklist from the brief, and how each item is checked.
 | At load the dots are scattered and restless; moving the cursor scatters them further. | By eye on `/`. |
 | Stopping for about 1 s gathers them into one ring with a small ring at the centre; the counter counts the seconds of stillness. | By eye. The stillness rules are in `tests/unit/hero.test.js`. |
 | Staying still fills the ring with teal over 6 s, then one ripple and the "complete" line appear, once. | By eye. The fill and completion are in `tests/unit/hero.test.js`. |
-| Scrolling morphs the same dots: four rings (one goes grey and comes back), the four-colour wheel, two rings counting 19 → 22, the word «دائرة», then the sukūn beside the button. | By eye. The geometry is in `tests/unit/story.test.js`. |
+| Scrolling morphs the same dots through the study rings and balance wheel. In the closing panel, «دائرة» gathers into a ring in place. | By eye. The geometry is in `tests/unit/story.test.js`. |
 | No red anywhere; the "left" state is grey with a text label. | `tests/e2e/landing.spec.js` and `tests/e2e/circle.spec.js` count red pixels on screenshots. |
 | Arabic mirrors the whole layout; numbers stay left to right. | `tests/e2e/landing.spec.js`; language-file parity in `tests/unit/i18n.test.js`. |
 | Reduced motion or Save-Data shows static SVG shapes and no canvas. | `tests/e2e/landing.spec.js` |

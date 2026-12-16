@@ -18,16 +18,12 @@ import DotField from './DotField.jsx';
 import StaticShape from './StaticScenes.jsx';
 import { fmtStill } from './format.js';
 import { readSystem, systemReason, watchSystem } from './motion.js';
-import { ARCS, SCENE_NAMES, aichaAnchor, friendsRings, stageOf, storyPosition, weekCount, wheelAnchors } from './story.js';
+import { ARCS, SCENE_NAMES, aichaAnchor, closingPosition, friendsRings, stageOf, storyPosition, weekCount, wheelAnchors } from './story.js';
 import '../styles/landing.css';
 
-/* Shared with the field's scenes, and kept for the whole visit (page load), so scene 1's completion and
-   scene 5's glow happen once even if the visitor opens the app and comes back. The page writes progress,
-   cta (where the sukūn sits) and free (room beside the text for the word); scene 1 writes its stillness. */
-const visit = { heroDone: false, keyboardAt: 0, glowed: false, progress: 0, cta: null, free: null, vw: 0 };
-
-// The same rule as isMobile() in story.js and the mobile block of landing.css.
-const MOBILE = '(max-width: 700px), (max-width: 1023px) and (orientation: portrait)';
+/* The page supplies scroll progress and the two artwork frames. The hero records stillness for the visit. */
+const visit = { heroDone: false, keyboardAt: 0, progress: 0, vw: 0 };
+const FINAL_SCENE = SCENE_NAMES.length - 1;
 
 /* "ع · FR · EN" (brief §4): three buttons, the current one pressed. */
 function LangSwitch({ value, onChange, label }) {
@@ -70,7 +66,9 @@ function staticAnchors(view) {
   ];
 }
 
-const sameFree = (a, b) => (!a && !b) || (a && b && a.x0 === b.x0 && a.x1 === b.x1);
+function clipTo(box, width, height) {
+  return `inset(${box.top}px ${width - box.right}px ${height - box.bottom}px ${box.left}px)`;
+}
 
 /* "This week 22/28" → its words, and the number the dots count up. */
 function splitScore(text) {
@@ -84,7 +82,6 @@ export default function Landing() {
   const { lang, setLang } = useLang();
   const [active, setActive] = useState(0);
   const [done, setDone] = useState(visit.heroDone);
-  const [glow, setGlow] = useState(false);
   // Static mode: why, or null while the dots run (motion.js). The system's reasons can change live.
   const [sys, setSys] = useState(() => systemReason(readSystem()));
   const [noGL, setNoGL] = useState(false); // WebGL2 exists, but no context could be made
@@ -93,9 +90,9 @@ export default function Landing() {
   const still = reason !== null;
   const stillRef = useRef(still);
   useLayoutEffect(() => { stillRef.current = still; }, [still]);
-  // The static shapes' frame: its size, the direction, and the room beside scene 5's text.
+  // The shared viewport geometry of the static scenes in the middle of the story.
   const [view, setView] = useState(() => ({
-    w: document.documentElement.clientWidth, h: window.innerHeight, rtl: document.documentElement.dir === 'rtl', free: null,
+    w: document.documentElement.clientWidth, h: window.innerHeight, rtl: document.documentElement.dir === 'rtl',
   }));
   const viewRef = useRef(view);
   useLayoutEffect(() => { viewRef.current = view; }, [view]);
@@ -106,8 +103,7 @@ export default function Landing() {
   const doneRef = useRef(visit.heroDone);
   const labels = useRef({}); // id → element
   const labelOn = useRef(new Set());
-  const ctaRef = useRef(null);
-  const s5TextRef = useRef(null);
+  const closingRef = useRef(null);
   const measureRef = useRef(null);
   const prefetch = () => { loadApp().catch(() => {}); };
   // Static labels go where staticAnchors says, once per change (no frames to move them).
@@ -199,13 +195,12 @@ export default function Landing() {
     return () => document.removeEventListener('focusin', onFocus);
   }, []);
 
-  // Scroll: the scene and its progress, where the sukūn goes, and the room beside the text for the word;
-  // in static mode, the static shapes' frame. Before the first paint, so static shapes never jump.
+  // Measure the active scene and any local artwork frame before the canvas draws.
   useLayoutEffect(() => {
     let raf = 0;
-    const mobile = window.matchMedia(MOBILE);
     const observer = new ResizeObserver(() => schedule());
     if (orbitRef.current) observer.observe(orbitRef.current);
+    if (closingRef.current) observer.observe(closingRef.current);
     const measure = () => {
       raf = 0;
       const y = window.scrollY, vh = window.innerHeight, vw = document.documentElement.clientWidth;
@@ -214,27 +209,36 @@ export default function Landing() {
         return { top: r.top + y, height: r.height };
       });
       if (!secs.length) return;
-      const pos = storyPosition(secs, { scrollY: y, vh, docHeight: document.documentElement.scrollHeight });
+      const scroll = { scrollY: y, vh, docHeight: document.documentElement.scrollHeight };
+      const pos = storyPosition(secs, scroll);
       visit.progress = pos.progress;
       visit.vw = vw;
       if (pos.active === 0 && orbitRef.current) {
         const box = orbitRef.current.getBoundingClientRect();
         visit.heroBox = box;
-        landingRef.current?.style.setProperty('--orbit-clip', `inset(${box.top}px ${vw - box.right}px ${vh - box.bottom}px ${box.left}px)`);
+        landingRef.current?.style.setProperty('--orbit-clip', clipTo(box, vw, vh));
       }
-      const rtl = document.documentElement.dir === 'rtl';
-      const b = ctaRef.current && ctaRef.current.getBoundingClientRect();
-      if (b) visit.cta = [rtl ? b.right + 28 : b.left - 28, b.top + b.height / 2];
-      const tb = s5TextRef.current && s5TextRef.current.getBoundingClientRect();
-      visit.free = !tb || mobile.matches ? null : rtl ? { x0: 32, x1: tb.left - 24 } : { x0: tb.right + 24, x1: vw - 32 };
       if (stillRef.current) {
-        const frame = document.querySelector('.scene-5 .scene-frame'); // 100svh, like every frame
+        const frame = landingRef.current.querySelector('.scene-2 .scene-frame');
         const h = frame ? frame.clientHeight : vh;
-        const free = visit.free && { x0: Math.round(visit.free.x0), x1: Math.round(visit.free.x1) };
-        setView((v) => (v.w === vw && v.h === h && v.rtl === rtl && sameFree(v.free, free) ? v : { w: vw, h, rtl, free }));
-        return; // no scenes to pick, no glow
+        const rtl = document.documentElement.dir === 'rtl';
+        setView((v) => (v.w === vw && v.h === h && v.rtl === rtl ? v : { w: vw, h, rtl }));
+        return;
       }
-      if (pos.active === 4 && pos.progress >= 0.8 && !visit.glowed) { visit.glowed = true; setGlow(true); }
+      if (closingRef.current) {
+        const box = closingRef.current.getBoundingClientRect();
+        const closing = closingPosition(box, secs[FINAL_SCENE].top, scroll);
+        if (closing.visible) {
+          visit.closingBox = box;
+          visit.closingProgress = closing.progress;
+          landingRef.current.style.setProperty('--closing-clip', clipTo(box, vw, vh));
+          // The legible SVG carries the opening beat while the field springs into the same frame.
+          const particles = Math.min(1, Math.max(0, (closing.progress - 0.12) / 0.18));
+          landingRef.current.style.setProperty('--closing-particles', particles.toFixed(3));
+          setActive(FINAL_SCENE);
+          return;
+        }
+      }
       setActive(pos.active);
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
@@ -242,7 +246,7 @@ export default function Landing() {
     measure();
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
-    // A font arriving late moves the button and the text beside the word.
+    // A font arriving late can change the height of a section.
     const fonts = document.fonts;
     if (fonts && fonts.addEventListener) fonts.addEventListener('loadingdone', schedule);
     return () => {
@@ -262,7 +266,7 @@ export default function Landing() {
   const [bestText, thisText, exampleText] = parts(t('s4_numbers'));
   const thisWeek = splitScore(thisText || '');
   return (
-    <div ref={landingRef} className={'landing' + (still ? ' is-static' : '')} data-static={reason || undefined} data-hero={active === 0}>
+    <div ref={landingRef} className={'landing' + (still ? ' is-static' : '')} data-static={reason || undefined} data-hero={active === 0} data-closing={active === FINAL_SCENE}>
       <header className="landing-header">
         <Brand className="landing-logo" label={t('home_link')} />
         <LangSwitch value={lang} onChange={setLang} label={t('language')} />
@@ -359,14 +363,16 @@ export default function Landing() {
         </section>
 
         <section className="scene scene-5" data-scene="5" aria-labelledby="s5-title">
-          <div className="scene-frame">
-            {still ? <StaticShape scene={5} view={view} /> : null}
-            <div className="scene-text" ref={s5TextRef}>
-              <h2 id="s5-title" className="eyebrow">{t('s5_eyebrow')}</h2>
+          <div className="closing-frame">
+            <div ref={closingRef} className="closing-art" aria-hidden="true">
+              {still || active === FINAL_SCENE ? <StaticShape scene={5} /> : null}
+            </div>
+            <div className="closing-copy">
+              <h2 id="s5-title">{t('s5_eyebrow')}</h2>
               <p>{t('s5_text')}</p>
-              <div className={'scene-cta' + (glow ? ' is-glow' : '')}>
-                <Button size="sm" href="/start" ref={ctaRef} onPointerEnter={prefetch} onFocus={prefetch} onPointerDown={prefetch}>{t('cta')}</Button>
-              </div>
+              <Button href="/start" onPointerEnter={prefetch} onFocus={prefetch} onPointerDown={prefetch}>
+                {t('cta')} <Icon name="arrow-forward" size={18} />
+              </Button>
             </div>
           </div>
         </section>

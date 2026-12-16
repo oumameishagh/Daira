@@ -391,10 +391,8 @@ export function best() {
   };
 }
 
-/* Scene 5, from the lawh to the phone. «دائرة» rasterised in Reem Kufi 600 (width min(0.7 vw, 900 px),
-   and on desktop no wider than the space beside the text, f.state.free) gives exactly N ink places. At
-   progress 0.6 every dot collapses into the sukūn: a ring of 18 px centred 28 px before the inline-start
-   edge of the "Open Daira" button (f.state.cta, which the page keeps up to date as it scrolls). */
+/* Scene 5: the word and the ring share the artwork's centre. The dots leave the Arabic word
+   from right to left, then settle in a ring without moving toward the action. */
 const KUFI = '"Reem Kufi"';
 const kufiReady = () => {
   try { for (const face of document.fonts) if (face.family.replace(/"/g, '') === 'Reem Kufi' && face.status === 'loaded') return true; } catch { /* no FontFaceSet */ }
@@ -431,9 +429,11 @@ export function pickPlaces(r, n) {
 export function pickN(px, py, n) {
   const k = px.length, X = new Float32Array(n), Y = new Float32Array(n);
   if (!k) return { x: X, y: Y };
-  if (k >= n) { // n of them, spread evenly: a random subset keeps the grid's even density
-    const idx = Array.from({ length: k }, (_, i) => i);
-    for (let i = 0; i < n; i++) { const j = i + Math.floor(Math.random() * (k - i)); const tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp; X[i] = px[idx[i]]; Y[i] = py[idx[i]]; }
+  if (k >= n) { // Evenly sample the ink grid so the lettering stays legible on a small canvas.
+    for (let i = 0; i < n; i++) {
+      const j = Math.floor((i + 0.5) * k / n);
+      X[i] = px[j]; Y[i] = py[j];
+    }
   } else {
     for (let i = 0; i < n; i++) {
       const j = i % k, again = i >= k;
@@ -444,63 +444,69 @@ export function pickN(px, py, n) {
   return { x: X, y: Y };
 }
 
-export const SUKUN_R = 18, SUKUN_GAP = 28;
+/* Hold the readable word through the first quarter of the scene, then stagger its release by column. */
+export function wordMorph(progress, x, width) {
+  const delay = clamp01(0.5 - x / width) * 0.16;
+  return easeInOutCubic(clamp01((progress - 0.25 - delay) / 0.4));
+}
+
 export function word() {
-  let wx = null, wy = null, sukA = null, collapsed = false, withKufi = false, alive = true;
-  const centre = (f) => wordBox(stage(f), f.w, f.state.free);
-  const sukun = (f) => {
-    const c = f.state.cta;
-    if (c) return { x: c[0], y: c[1] };
-    const st = stage(f);
-    return { x: st.cx, y: st.cy };
-  };
-  function shape(f) {
-    const c = centre(f);
+  let wx, wy, rx, ry, lastWidth = 0, withKufi = false, alive = true;
+  const centre = (f) => wordBox(f.state.closingBox || { left: 0, top: 0, width: f.w, height: f.h });
+
+  function shape(f, c) {
+    const n = f.n;
+    lastWidth = c.width;
     withKufi = kufiReady();
-    const r = rasterWord(WORD, c.width, withKufi ? `${KUFI}, "IBM Plex Sans Arabic", sans-serif` : '"IBM Plex Sans Arabic", sans-serif');
-    const P = pickPlaces(r, f.n);
-    const slotOf = assignByAngle(f.x, f.y, P.x.map((v) => v + c.x), P.y.map((v) => v + c.y), f.n, c.x, c.y);
-    wx = new Float32Array(f.n); wy = new Float32Array(f.n);
-    for (let i = 0; i < f.n; i++) { wx[i] = P.x[slotOf[i]]; wy[i] = P.y[slotOf[i]]; }
+    const raster = rasterWord(WORD, c.width, withKufi ? `${KUFI}, "IBM Plex Sans Arabic", sans-serif` : '"IBM Plex Sans Arabic", sans-serif');
+    const P = pickPlaces(raster, n);
+    const ring = { x: new Float32Array(n), y: new Float32Array(n) };
+    for (let j = 0; j < n; j++) {
+      const angle = ((j + 0.5) / n) * TAU;
+      const radius = 1 + 0.088 * Math.sin(j * 12.9898) * Math.cos(j * 2.399963);
+      ring.x[j] = Math.sin(angle) * radius;
+      ring.y[j] = -Math.cos(angle) * radius;
+    }
+    const ringSlots = assignByAngle(P.x, P.y, ring.x, ring.y, n, 0, 0);
+    const slots = assignByAngle(f.x, f.y, P.x.map((x) => x + c.x), P.y.map((y) => y + c.y), n, c.x, c.y);
+    wx = new Float32Array(n); wy = new Float32Array(n);
+    rx = new Float32Array(n); ry = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const slot = slots[i];
+      wx[i] = P.x[slot]; wy[i] = P.y[slot];
+      rx[i] = ring.x[ringSlots[slot]]; ry[i] = ring.y[ringSlots[slot]];
+    }
   }
-  function collapse(f) {
-    const s = sukun(f), n = f.n, P = { x: new Float32Array(n), y: new Float32Array(n) }, sa = new Float32Array(n);
-    for (let j = 0; j < n; j++) { sa[j] = ((j + 0.5) / n) * TAU; polar(f, s.x, s.y, sa[j], SUKUN_R, P, j); }
-    const slotOf = assignByAngle(f.x, f.y, P.x, P.y, n, s.x, s.y);
-    sukA = new Float32Array(n);
-    for (let i = 0; i < n; i++) sukA[i] = sa[slotOf[i]];
-  }
+
   return {
     name: 'word',
     enter(f) {
       alive = true;
-      shape(f);
-      collapsed = false; sukA = null;
+      shape(f, centre(f));
       hideSpare(f);
-      // The word needs Reem Kufi: if it is not there yet, draw it in the sans now and again once it loads.
+      // While the local wordmark font loads, the Arabic text can already appear in the UI font.
       if (!withKufi && document.fonts && document.fonts.load) {
-        document.fonts.load(`600 100px ${KUFI}`, WORD).then(() => { if (alive && kufiReady() && !withKufi) shape(f); }, () => {});
+        document.fonts.load(`600 100px ${KUFI}`, WORD).then(() => {
+          if (alive && kufiReady() && !withKufi) shape(f, centre(f));
+        }, () => {});
       }
     },
     update(f) {
-      const p = f.state.progress || 0, now = p >= 0.6;
-      if (now && !collapsed) collapse(f);
-      collapsed = now;
-      const { ink } = COLORS;
-      if (collapsed) {
-        const s = sukun(f), out = { x: f.tx, y: f.ty };
-        for (let i = 0; i < f.n; i++) { polar(f, s.x, s.y, sukA[i], SUKUN_R, out, i); setColor(f, i, ink); f.tl[i] = 0; }
-        calm(f, 0.05);
-      } else {
-        const c = centre(f);
-        for (let i = 0; i < f.n; i++) { f.tx[i] = c.x + wx[i]; f.ty[i] = c.y + wy[i]; setColor(f, i, ink); f.tl[i] = 0; }
-        calm(f);
+      const c = centre(f);
+      if (lastWidth !== c.width) shape(f, c);
+      const p = f.state.closingProgress || 0;
+      for (let i = 0; i < f.n; i++) {
+        const mix = wordMorph(p, wx[i], c.width);
+        f.tx[i] = c.x + wx[i] + (rx[i] * c.radius - wx[i]) * mix;
+        f.ty[i] = c.y + wy[i] + (ry[i] * c.radius - wy[i]) * mix;
+        setColor(f, i, mix > 0.5 ? COLORS.teal : COLORS.ink, 1 - 0.56 * mix);
+        f.tl[i] = mix < 0.5 ? 1 : 0;
       }
+      calm(f, 0.045);
+      f.repelS = 0;
       f.anchors = null;
     },
     leave() { alive = false; },
-    isCollapsed: () => collapsed,
-    usesKufi: () => withKufi,
   };
 }
 

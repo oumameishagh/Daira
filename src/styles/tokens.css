@@ -36,7 +36,6 @@
   --status-break: var(--amber);
   --status-left: var(--grey);
   --status-offline: var(--ink-20);
-  --glow-cta: 0 0 0 8px rgba(0, 121, 111, 0.15);
   --shadow-sheet: 0 18px 70px rgba(16, 46, 42, 0.15);
   --scrim: rgba(13, 38, 35, .52);
   --shadow-orb: 0 0 16px rgba(165, 239, 209, 0.62);

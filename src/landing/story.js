@@ -93,13 +93,28 @@ export function wheelAnchors({ cx, cy, u }, rtl) {
 export const BEST_R = 0.2, BEST_GROWTH = 0.1;
 export const weekCount = (x) => 19 + Math.floor(3 * Math.min(1, Math.max(0, x)) + 1e-9);
 
-/* Scene 5: «دائرة», as wide as min(0.7 vw, 900 px), centred on the shapes' line; on desktop in the room
-   beside the text (free: { x0, x1 }, measured by the page) and no wider than it. */
+/* The closing word and ring use the same centre inside the artwork's own frame. */
 export const WORD = 'دائرة';
-export function wordBox(st, w, free) {
-  if (!st.mobile && free && free.x1 > free.x0) return { x: (free.x0 + free.x1) / 2, y: st.cy, width: Math.min(0.7 * w, 900, free.x1 - free.x0) };
-  return { x: st.cx, y: st.cy, width: Math.min(0.7 * w, 900) };
+export function wordBox({ left, top, width, height }) {
+  return {
+    x: left + width / 2,
+    y: top + height / 2,
+    width: Math.max(1, Math.round(Math.min(width * 0.77, height * 1.24, 520))),
+    radius: Math.min(width, height) * 0.39,
+  };
 }
+
+/* Start once the chapter reaches mid-screen or the artwork is already fully in view. */
+export function closingPosition(box, sectionTop, { scrollY, vh, docHeight }) {
+  const artTop = scrollY + box.top;
+  const start = Math.min(sectionTop - vh / 2, artTop + box.height - 0.9 * vh);
+  const end = Math.min(artTop + box.height / 2 - 0.28 * vh, docHeight - vh);
+  return {
+    visible: scrollY >= start,
+    progress: end > start ? Math.min(1, Math.max(0, (scrollY - start) / (end - start))) : Number(scrollY >= end),
+  };
+}
+
 /* Reem Kufi 600 for the word, per px of font size (measured in Chromium): its advance, and its ink above
    and below the baseline. The static word is sized and centred with them, like the rasterised one. */
 export const KUFI_METRICS = { advance: 2.018, ascent: 0.8, descent: 0.21 };

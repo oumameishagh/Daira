@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SPARE, COLORS } from '../../src/landing/dots.js';
-import { friends, wheel, best, arcSpans, weekCount, pickN, stage, AICHA } from '../../src/landing/scenes.js';
-import { storyPosition, ARCS, SCENE_NAMES } from '../../src/landing/story.js';
+import { friends, wheel, best, arcSpans, weekCount, pickN, stage, AICHA, wordMorph } from '../../src/landing/scenes.js';
+import { closingPosition, storyPosition, ARCS, SCENE_NAMES } from '../../src/landing/story.js';
 
 const DT = 1 / 60;
 const TAU = Math.PI * 2;
@@ -240,5 +240,21 @@ describe('scene 5: exactly N places from the word', () => {
       expect(Math.abs(P.x[i] - px[i % 3])).toBeLessThanOrEqual(1.5);
       expect(Math.abs(P.y[i])).toBeLessThanOrEqual(1.5);
     }
+  });
+});
+
+describe('the closing transition', () => {
+  it('starts with the artwork in view and finishes by the end of a short page', () => {
+    const at = (scrollY) => closingPosition({ top: 4020 - scrollY, height: 200 }, 4000, { scrollY, vh: 844, docHeight: 4600 });
+    expect(at(3400)).toEqual({ visible: false, progress: 0 });
+    expect(at(3470)).toMatchObject({ visible: true });
+    expect(at(3575).progress).toBeGreaterThan(at(3470).progress);
+    expect(at(3756)).toEqual({ visible: true, progress: 1 });
+  });
+
+  it('holds the word, releases the rightmost particles first, and settles the whole circle', () => {
+    expect(wordMorph(0.25, 100, 200)).toBe(0);
+    expect(wordMorph(0.5, 100, 200)).toBeGreaterThan(wordMorph(0.5, -100, 200));
+    expect(wordMorph(0.82, -100, 200)).toBe(1);
   });
 });

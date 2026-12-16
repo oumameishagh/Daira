@@ -57,10 +57,9 @@ describe('shared geometry: the static shapes sit where the dots do', () => {
     expect(L[0].x).toBeGreaterThan(st.cx); // Study, right in LTR
     expect(R[0].x).toBeLessThan(0.42 * 1280); // left in RTL
   });
-  it('the word: in the room beside the text on desktop, centred on phones; 22 at full growth', () => {
-    expect(wordBox(stageOf(1280, 800, false), 1280, { x0: 486, x1: 1248 })).toEqual({ x: 867, y: 400, width: 762 });
-    expect(wordBox(stageOf(1920, 1080, false), 1920, { x0: 486, x1: 1888 }).width).toBe(900);
-    expect(wordBox(stageOf(390, 844, false), 390, { x0: 10, x1: 300 })).toMatchObject({ x: 195, width: 273 });
+  it('the word and ring fit the same local artwork frame', () => {
+    expect(wordBox({ left: 100, top: 220, width: 600, height: 400 })).toEqual({ x: 400, y: 420, width: 462, radius: 156 });
+    expect(wordBox({ left: 16, top: 330, width: 358, height: 220 })).toMatchObject({ x: 195, y: 440, width: 273 });
     expect(KUFI_METRICS.advance).toBeGreaterThan(1.9);
     expect(weekCount(1)).toBe(22);
   });

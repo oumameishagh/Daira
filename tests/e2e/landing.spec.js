@@ -83,3 +83,36 @@ test('Arabic mirrors the layout; numbers stay left to right', async ({ page }) =
   await expect(counter).toHaveText(/^\d\d\.\d$/);
   expect(await counter.evaluate((el) => getComputedStyle(el).unicodeBidi)).toBe('isolate');
 });
+
+test('Arabic mobile finale keeps the word and ring in one frame and the action in reach', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem('daira.lang', 'ar'));
+  await page.goto('/');
+  await expect(page.locator('canvas#dots')).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+
+  const art = page.locator('.closing-art');
+  const size = await art.boundingBox();
+  const scrollRange = await art.evaluate((element) => {
+    const art = element.getBoundingClientRect();
+    const chapter = element.closest('section').getBoundingClientRect();
+    return [Math.min(chapter.top - innerHeight / 2, art.bottom - 0.9 * innerHeight), document.documentElement.scrollHeight - innerHeight];
+  });
+  const [start, end] = scrollRange;
+  expect(end).toBeGreaterThan(start);
+
+  for (const [phase, progress] of [['word', 0.12], ['gather', 0.52], ['ring', 1]]) {
+    await page.evaluate((top) => window.scrollTo(0, top), start + (end - start) * progress);
+    await expect(page.locator('.landing')).toHaveAttribute('data-closing', 'true');
+    await expect(page.locator('canvas#dots')).toHaveCSS('clip-path', /^inset/);
+    await expect(art).toBeInViewport({ ratio: 0.98 });
+    expect(await art.boundingBox()).toMatchObject({ x: size.x, width: size.width, height: size.height });
+    if (phase === 'word') await expect(art.locator('.closing-static')).toHaveCSS('opacity', /^(?:1|0\.9\d*)$/);
+    if (phase === 'ring') await expect(art.locator('.closing-static')).toHaveCSS('opacity', '0');
+    await page.waitForTimeout(700); // capture each particle arrangement after its spring has settled
+    await page.screenshot({ path: info.outputPath(`closing-${phase}.jpg`) });
+  }
+  await expect(page.locator('.closing-copy a')).toBeInViewport({ ratio: 1 });
+  await page.locator('.closing-copy a').click();
+  await expect(page).toHaveURL(/\/start$/);
+});

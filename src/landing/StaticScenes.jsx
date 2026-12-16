@@ -2,8 +2,7 @@
    motion paused there is no canvas: each scene shows the final shape of its dots as an inline SVG, in the
    same place and the same colours (the geometry comes from story.js, as for the dots). A band of dots is a
    few dotted strokes (a zero-length dash with round caps every few px), so a shape is a handful of elements.
-   `view` is { w, h, rtl, free }: the frame's size in CSS px, the direction, and on desktop the room beside
-   scene 5's text. The SVG is drawn in those px, so the dots keep their size at every width. */
+   The middle scenes use viewport coordinates. The hero and the closing artwork have their own frames. */
 import {
   AICHA, BEST_GROWTH, BEST_R, KUFI_METRICS, WHEEL_R, WORD,
   arcSpans, friendsRings, stageOf, wordBox,
@@ -62,23 +61,6 @@ function shape(scene, view) {
           <Band band="small" tone="teal" x={cx} y={cy} r={(BEST_R + BEST_GROWTH) * u} />
         </>
       );
-    case 5: { // «دائرة» in Reem Kufi, filled with a grid of ink dots, where the dots would write it
-      const b = wordBox(st, w, view.free), size = b.width / KUFI_METRICS.advance;
-      const baseline = b.y + ((KUFI_METRICS.ascent - KUFI_METRICS.descent) / 2) * size; // the ink centred on y
-      return (
-        <>
-          <defs>
-            <pattern id="st-word-dots" width="4.5" height="4.5" patternUnits="userSpaceOnUse">
-              <circle cx="2.25" cy="2.25" r="1.15" className="st-ink-dot" />
-            </pattern>
-          </defs>
-          <text
-            className="st-word" lang="ar" direction="rtl" x={r1(b.x)} y={r1(baseline)} textAnchor="middle"
-            fontSize={r1(size)} textLength={r1(b.width)} lengthAdjust="spacingAndGlyphs" fill="url(#st-word-dots)"
-          >{WORD}</text>
-        </>
-      );
-    }
     default:
       return null;
   }
@@ -102,8 +84,28 @@ function HeroOrbit() {
   );
 }
 
+function ClosingWord() {
+  const { x, y, width } = wordBox({ left: 0, top: 0, width: 320, height: 210 });
+  const size = width / KUFI_METRICS.advance;
+  const baseline = y + (KUFI_METRICS.ascent - KUFI_METRICS.descent) * size / 2;
+  return (
+    <svg className="static-shape closing-static" viewBox="0 0 320 210" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id="st-word-dots" width="3.6" height="3.6" patternUnits="userSpaceOnUse">
+          <circle cx="1.8" cy="1.8" r="1.05" className="st-ink-dot" />
+        </pattern>
+      </defs>
+      <text
+        className="st-word" lang="ar" direction="rtl" x={x} y={baseline} textAnchor="middle"
+        fontSize={size} textLength={width} lengthAdjust="spacingAndGlyphs" fill="url(#st-word-dots)"
+      >{WORD}</text>
+    </svg>
+  );
+}
+
 export default function StaticShape({ scene, view }) {
   if (scene === 1) return <HeroOrbit />;
+  if (scene === 5) return <ClosingWord />;
   if (!view || !view.w || !view.h) return null;
   return (
     <svg className="static-shape" width={view.w} height={view.h} viewBox={`0 0 ${view.w} ${view.h}`} aria-hidden="true" focusable="false">
