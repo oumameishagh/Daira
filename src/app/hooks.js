@@ -1,56 +1,9 @@
-/* Small hooks shared by the app pages: live Firestore reads, visibility on screen, and a ticking clock. */
+/* Small hooks shared by the app pages: my name, visibility on screen, a ticking clock, the wake lock. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
-import { fb } from '../firebase/init.js';
 import { clockMeasured, onClockChange, serverNow } from '../firebase/clock.js';
+import { useCollection, useDocData } from '../firebase/live.js';
 import { getUser, setUser } from '../lib/prefs.js';
 import { sessionState } from '../lib/session.js';
-
-/* What a live read returns, from the last snapshot (stored with the key it was read for): ready once a
-   snapshot for the current key has arrived; paused (no key), the last data stays and counts as ready.
-   A new key keeps showing the last data, not ready, until its own first snapshot. */
-function liveState(key, last) {
-  const current = last.key === key;
-  return { value: last.value, ready: !key || current, error: !key || current ? last.error : null };
-}
-
-/* Live data of one document: { data, ready, error }. `path` is an array like ['users', uid], or null to
-   pause listening (the last data stays). */
-export function useDocData(path) {
-  const key = path ? path.join('/') : null;
-  const [last, setLast] = useState({ key: null, value: null, error: null });
-  useEffect(() => {
-    if (!key) return undefined;
-    return onSnapshot(
-      doc(fb().db, key),
-      // 'estimate': a serverTimestamp() just written reads as the local time until the server's arrives
-      (snap) => setLast({ key, value: snap.exists() ? snap.data({ serverTimestamps: 'estimate' }) : null, error: null }),
-      (error) => setLast({ key, value: null, error }),
-    );
-  }, [key]);
-  const { value, ready, error } = liveState(key, last);
-  return { data: value, ready, error };
-}
-
-/* Live documents of a collection, optionally filtered by one where() clause:
-   useCollection(['circles'], ['members', 'array-contains', uid]) → { docs: [{ id, ...data }], ready, error }. */
-export function useCollection(path, filter) {
-  const col = path ? path.join('/') : null;
-  const [field, op, value] = filter || [];
-  const key = col && col + (filter ? '?' + filter.join(' ') : '');
-  const [last, setLast] = useState({ key: null, value: [], error: null });
-  useEffect(() => {
-    if (!key) return undefined;
-    const ref = collection(fb().db, col);
-    return onSnapshot(
-      field ? query(ref, where(field, op, value)) : ref,
-      (snap) => setLast({ key, value: snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })), error: null }),
-      (error) => setLast({ key, value: [], error }),
-    );
-  }, [key, col, field, op, value]);
-  const { value: docs, ready, error } = liveState(key, last);
-  return { docs, ready, error };
-}
 
 /* My name (ADR-002): the profile's, else the copy this device keeps (before the profile loads, offline).
    Used to show it and in what others see (presence, joining, creating a circle). When the profile says
@@ -165,3 +118,6 @@ export function useClockSettled() {
   }, [ok]);
   return ok;
 }
+
+// Until every page reads through app/data.js (#45, #46).
+export { useCollection, useDocData };

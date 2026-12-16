@@ -19,13 +19,13 @@ Two constraints make the boundaries matter more than in most small apps:
 - Pure logic in `lib/` is unit tested in Node, so it cannot depend on React or Firebase.
 
 ## Decision
-Five layers. An arrow is an allowed import.
+Five layers, and what each may import:
 
 | Layer | Holds | May import |
 |---|---|---|
 | `lib/` | Pure logic: scores, sessions, turns, goals, names, time, codes, prefs | `lib/` only |
 | `ui/` | The design system: components and their helpers | `react`, `ui/` |
-| `firebase/` | The only code that imports `firebase/*`: `init`, `clock`, `paths` (the schema), `api` (commands), `live` (listeners, #44) | `firebase/*`, `lib/`, `firebase/` |
+| `firebase/` | The only code that imports `firebase/*`: `init`, `clock`, `paths` (the schema), `api` (commands), `live` (listeners, #44) | `firebase/*`, `react` (for `live.js`), `lib/`, `firebase/` |
 | `app/` | The app chunk: pages, sheets, query hooks (`data.js`, #45), the session protocol | `lib/`, `ui/`, `firebase/`, `i18n/`, `router` |
 | entry | `main.jsx`, `App.jsx`, `router`, `routes`, `i18n/`, `landing/`, `pwa` | `lib/`, `ui/`, `i18n/`; `app/` only through `app/load.js`'s dynamic import |
 
