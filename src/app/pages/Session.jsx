@@ -5,19 +5,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, ConfirmSheet, DotRing, Loader, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
-import {
-  addSessionMinutes, advancePhase, countSession, enterSession, heartbeat, markLeft, markStatus,
-} from '../../firebase/api.js';
-import { clockMeasured, onClockChange, serverNow } from '../../firebase/clock.js';
+import { advancePhase, countSession, heartbeat } from '../../firebase/api.js';
+import { clockMeasured, onClockChange } from '../../firebase/clock.js';
 import { isCode } from '../../lib/code.js';
 import { getUser } from '../../lib/prefs.js';
-import { sessionEnd, sessionState, splitSpan } from '../../lib/session.js';
+import { sessionEnd, sessionState } from '../../lib/session.js';
 import { dayKey, isoWeekId } from '../../lib/time.js';
 import { turnDelay, turnOrder } from '../../lib/turns.js';
 import { navigate } from '../../router.jsx';
 import { useCollection, useDocData, useMyName, useSessionNow, useWidth } from '../hooks.js';
 import { circlePeople } from '../presence.js';
-import { closeTally, hasOpenTally, readTally, saveTally } from '../tally.js';
+import { hasOpenTally } from '../tally.js';
+import { useSessionTally } from '../session/useSessionTally.js';
 import SummarySheet from '../sheets/SummarySheet.jsx';
 
 function mmss(ms) {
@@ -81,7 +80,6 @@ export default function Session({ params }) {
   const clockOk = useClockSettled();
   const [stageRef, stageWidth] = useWidth(320);
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const done = useRef(false);
   const [summary, setSummary] = useState(null);
 
   /* The session this page shows: the first one seen live, or the circle's last one if this page was in it
@@ -94,71 +92,22 @@ export default function Session({ params }) {
     else if (pending) setSid(c.sessionId);
   }, [st.live, st.sessionId, sid, pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* Nothing to show (not a member, or no session running once the clock is trusted): back to the circle. */
-  useEffect(() => {
-    if (!circle.ready || done.current) return;
-    if (!c || !isMember || (!sid && clockOk && !st.live && !pending)) navigate(`/circle/${code}`, { replace: true });
-  }, [circle.ready, c, isMember, sid, clockOk, st.live, pending, code]);
-
-  /* Opened directly (not from the circle page): measure the clock before anything else. */
-  useEffect(() => { if (isMember && !clockMeasured()) heartbeat(uid, code); }, [isMember, uid, code]);
-
-  /* In the session: status = phase, then follow the page's visibility; a heartbeat while visible. The page
-     also counts its own visible time, split into focus and break by server time; the stretch itself is
-     measured with performance.now(), so a correction of the clock offset never adds or removes time. */
-  const phaseRef = useRef(st.phase);
-  phaseRef.current = st.phase;
   const sessionCircle = useRef(null); // the circle as it was during this page's session
   if (c && sid && c.sessionId === sid) sessionCircle.current = c;
   // The week the session counts for: the week of its own end, so every phone picks the same one. Listened
   // to from the start, so the summary's circle progress is there the moment it opens.
   const weekId = sid ? isoWeekId(new Date(sessionEnd(sessionCircle.current) || Date.now())) : null;
   const week = useDocData(weekId ? ['circles', code, 'weeks', weekId] : null);
-  const tallyRef = useRef(null);
-  const flushRef = useRef(() => {});
-  useEffect(() => {
-    if (!sid) return undefined;
-    const tally = { ...readTally(sid), closed: false }; // after a reload, or back in after ending early
-    tallyRef.current = tally;
-    saveTally(sid, tally);
-    let mark = document.visibilityState === 'visible' ? performance.now() : null; // visible since, or null
-    const flush = () => {
-      if (mark === null || done.current) return;
-      const p = performance.now(), to = serverNow();
-      const add = splitSpan(sessionCircle.current, to - (p - mark), to);
-      tally.focusMs += add.focusMs;
-      tally.breakMs += add.breakMs;
-      mark = p;
-      saveTally(sid, tally);
-    };
-    flushRef.current = flush;
+  const { done, settle } = useSessionTally({ sid, uid, code, name: myName, phase: st.phase, sessionCircle: sessionCircle.current });
 
-    enterSession(uid, code, { sessionId: sid, status: mark !== null ? phaseRef.current : 'left', name: myName });
-    const onVisibility = () => {
-      if (done.current) return;
-      if (document.visibilityState === 'hidden') {
-        flush();
-        mark = null;
-        tally.leaves += 1;
-        saveTally(sid, tally);
-        markLeft(uid, code);
-      } else {
-        mark = performance.now();
-        markStatus(uid, code, phaseRef.current);
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', flush);
-    const tick = setInterval(flush, 5000);
-    const beat = setInterval(() => { if (document.visibilityState === 'visible') heartbeat(uid, code); }, 60000);
-    return () => {
-      flush();
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', flush);
-      clearInterval(tick);
-      clearInterval(beat);
-    };
-  }, [sid, uid, code]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Nothing to show (not a member, or no session running once the clock is trusted): back to the circle. */
+  useEffect(() => {
+    if (!circle.ready || done.current) return;
+    if (!c || !isMember || (!sid && clockOk && !st.live && !pending)) navigate(`/circle/${code}`, { replace: true });
+  }, [circle.ready, c, isMember, sid, clockOk, st.live, pending, code, done]);
+
+  /* Opened directly (not from the circle page): measure the clock before anything else. */
+  useEffect(() => { if (isMember && !clockMeasured()) heartbeat(uid, code); }, [isMember, uid, code]);
 
   useWakeLock(!!sid && !summary);
 
@@ -178,19 +127,8 @@ export default function Session({ params }) {
     return () => clearTimeout(timer);
   }, [sid, stored, st.live, st.phase, clockOk]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* The end of this phone's session, once: the visible minutes not added yet go to today, and the member is
-     back to idle. */
-  function settle() {
-    flushRef.current();
-    done.current = true;
-    const { studyMin, breakMin, tally } = closeTally(sid, tallyRef.current || readTally(sid));
-    const at = new Date();
-    markStatus(uid, code, 'idle');
-    addSessionMinutes(uid, { studyMin, breakMin }, at).catch(() => { /* saved on the device; the score follows later */ });
-    return { at, tally };
-  }
-
-  /* …then the summary opens over the finished ring. `natural` when the session ran out; false for "End session". */
+  /* The end of this phone's session, once (useSessionTally settles it), then the summary opens over the
+     finished ring. `natural` when the session ran out; false for "End session". */
   function finish(natural) {
     if (done.current) return;
     const { at, tally } = settle();
@@ -205,12 +143,6 @@ export default function Session({ params }) {
       progress: natural || !st.live ? 1 : st.progress,
     });
   }
-
-  /* Leaving the page while the session runs (the back button) ends it for this phone, as "End session"
-     does. A reload does not get here: the page is not unmounted, and the count carries on after it. */
-  const leaveRef = useRef(null);
-  leaveRef.current = () => { if (sid && !done.current) settle(); };
-  useEffect(() => () => leaveRef.current(), []);
 
   /* The session is over: its time ran out (or the circle moved on). */
   useEffect(() => {
