@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BottomSheet, Button, CodeInput, FieldError, SegmentedControl, Stepper, TextField, useToast } from '../../ui/index.js';
 import { useT } from '../../i18n/app.js';
-import { CircleError, createCircle, joinCircle } from '../../firebase/api.js';
+import { CircleError, createCircle, joinCircle, online } from '../../firebase/api.js';
 import { CIRCLE_NAME_MAX, cleanName } from '../../lib/names.js';
 import { getUser } from '../../lib/prefs.js';
 import { useMyName } from '../hooks.js';
@@ -13,23 +13,34 @@ import { shareText } from '../share.js';
 
 const reason = (e) => (e instanceof CircleError ? e.key : 'net_err');
 
+/* One circle per creation (ADR-005): when the wait runs out on a slow connection, the creation may still
+   go through. Until it ends, the fields stay as they were sent and "Create" waits on that same creation
+   again, so a second tap never makes a second circle; the Created screen shows what was written. */
 function CreateForm({ t, user, memberName, hidden, onCreated }) {
   const [name, setName] = useState('');
   const [goal, setGoal] = useState(DEFAULT_WEEKLY_GOAL);
   const [nameErr, setNameErr] = useState(false);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [job, setJob] = useState(null); // the creation in progress: { name, work }
 
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
-    const clean = cleanName(name, CIRCLE_NAME_MAX);
-    if (!clean) { setNameErr(true); return; }
+    let current = job;
+    if (!current) {
+      const clean = cleanName(name, CIRCLE_NAME_MAX);
+      if (!clean) { setNameErr(true); return; }
+      current = { name: clean, work: createCircle(user.uid, { name: clean, weeklyGoal: goal, memberName }) };
+      current.work.catch(() => setJob((j) => (j === current ? null : j))); // failed: the next tap starts again
+      setJob(current);
+    }
     setBusy(true);
     setErr(null);
     try {
-      const code = await createCircle(user.uid, { name: clean, weeklyGoal: goal, memberName });
-      onCreated({ code, name: clean });
+      const code = await online(current.work);
+      setJob(null);
+      onCreated({ code, name: current.name });
     } catch (e2) {
       setErr(reason(e2));
       setBusy(false);
@@ -39,7 +50,7 @@ function CreateForm({ t, user, memberName, hidden, onCreated }) {
   return (
     <form className="sheet-form" onSubmit={submit} noValidate hidden={hidden} aria-busy={busy || undefined}>
       <TextField
-        label={t('circle_name')} value={name} maxLength={CIRCLE_NAME_MAX} autoComplete="off"
+        label={t('circle_name')} value={name} maxLength={CIRCLE_NAME_MAX} autoComplete="off" disabled={!!job}
         error={nameErr ? t('circle_name_err') : null}
         onChange={(e) => { setName(e.target.value); if (nameErr) setNameErr(false); }}
       />
@@ -47,7 +58,7 @@ function CreateForm({ t, user, memberName, hidden, onCreated }) {
         <span className="dr-field-label" aria-hidden="true">{t('sessions_goal')}</span>
         <Stepper
           value={goal} onChange={setGoal} min={WEEKLY_GOAL_RANGE.min} max={WEEKLY_GOAL_RANGE.max} step={1} label={t('sessions_goal')}
-          decreaseLabel={t('decrease')} increaseLabel={t('increase')}
+          decreaseLabel={t('decrease')} increaseLabel={t('increase')} disabled={!!job}
         />
       </div>
       <Button type="submit" block disabled={busy}>{t('create')}</Button>

@@ -97,25 +97,29 @@ export class CircleError extends Error {
   constructor(key) { super(key); this.key = key; }
 }
 
-/* Transactions need the server. Offline, or on a connection too slow to answer, stop waiting after `ms`.
-   Whatever goes wrong comes out as a CircleError the UI can name: its own key, or 'net_err' for anything
-   else (a failed transaction, a refused write). */
 const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+const asCircleError = (e) => (e instanceof CircleError ? e : new CircleError('net_err'));
 
-function online(work, ms = 8000) {
+/* Transactions need the server. Offline, or on a connection too slow to answer, stop waiting after `ms`
+   (the work itself goes on). Whatever goes wrong comes out as a CircleError the UI can name: its own key,
+   or 'net_err' for anything else (a failed transaction, a refused write). */
+export function online(work, ms = 8000) {
   if (offline()) return Promise.reject(new CircleError('net_err'));
   let timer;
   const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new CircleError('net_err')), ms); });
   return Promise.race([work, timeout])
-    .catch((e) => { throw e instanceof CircleError ? e : new CircleError('net_err'); })
+    .catch((e) => { throw asCircleError(e); })
     .finally(() => clearTimeout(timer));
 }
 
 const freshMember = (name) => ({ name, status: 'idle', leaves: 0, lastSeen: serverTimestamp() });
 
 /* circles/{code} = { name, weeklyGoal, members: [uid], hostId: uid, phase: 'idle', createdAt } and the
-   host's member document, in one transaction. A code already taken is skipped and another one drawn. */
-export async function createCircle(uid, { name, weeklyGoal, memberName }) {
+   host's member document, in one transaction. A code already taken is skipped and another one drawn.
+   Resolves with the code. Not bounded in time (ADR-005): the page waits on it with online(), and when that
+   wait runs out, it waits on this same promise again instead of making a second circle. */
+export function createCircle(uid, { name, weeklyGoal, memberName }) {
+  if (offline()) return Promise.reject(new CircleError('net_err'));
   const { db } = fb();
   const attempt = async () => {
     for (let i = 0; i < 6; i++) {
@@ -130,7 +134,7 @@ export async function createCircle(uid, { name, weeklyGoal, memberName }) {
     }
     throw new CircleError('net_err'); // six taken codes in a row: something else is wrong
   };
-  return online(attempt());
+  return attempt().catch((e) => { throw asCircleError(e); });
 }
 
 /* Adds the user to circles/{code}.members and writes their member document, in one transaction, so two
