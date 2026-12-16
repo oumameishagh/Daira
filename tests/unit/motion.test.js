@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GL_ATTRS, systemReason } from '../../src/landing/motion.js';
-import { AICHA, KUFI_METRICS, aichaAnchor, arcSpans, friendsRings, stageOf, weekCount, wheelAnchors, wordBox } from '../../src/landing/story.js';
+import { AICHA, aichaAnchor, arcSpans, friendsRings, stageOf, wheelAnchors } from '../../src/landing/story.js';
 import { stage } from '../../src/landing/scenes.js';
 
 const ok = { reduce: false, saveData: false, effectiveType: '4g', webgl2: true };
@@ -56,11 +56,5 @@ describe('shared geometry: the static shapes sit where the dots do', () => {
     });
     expect(L[0].x).toBeGreaterThan(st.cx); // Study, right in LTR
     expect(R[0].x).toBeLessThan(0.42 * 1280); // left in RTL
-  });
-  it('the word and ring fit the same local artwork frame', () => {
-    expect(wordBox({ left: 100, top: 220, width: 600, height: 400 })).toEqual({ x: 400, y: 420, width: 462, radius: 156 });
-    expect(wordBox({ left: 16, top: 330, width: 358, height: 220 })).toMatchObject({ x: 195, y: 440, width: 273 });
-    expect(KUFI_METRICS.advance).toBeGreaterThan(1.9);
-    expect(weekCount(1)).toBe(22);
   });
 });

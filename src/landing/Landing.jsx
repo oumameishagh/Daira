@@ -1,5 +1,5 @@
-/* The landing at / (brief §5 to §10, §26): a header, the dot field behind, five scenes with real text, the
-   stillness counter of scene 1, and the footer. The dots are decorative; what they say is in the text, and
+/* The landing at / (brief §5 to §10, §26): four scenes with the dot field behind them, a closing section,
+   and the footer. The dots are decorative; what they say is in the text, and
    the labels that follow them are repeated for screen readers in their sections.
    Scrolling picks the field's scene and its progress (story.js); the field's scenes (scenes.js) report
    where their labels go, and onFrame puts them there.
@@ -18,12 +18,11 @@ import DotField from './DotField.jsx';
 import StaticShape from './StaticScenes.jsx';
 import { fmtStill } from './format.js';
 import { readSystem, systemReason, watchSystem } from './motion.js';
-import { ARCS, SCENE_NAMES, aichaAnchor, closingPosition, friendsRings, stageOf, storyPosition, weekCount, wheelAnchors } from './story.js';
+import { ARCS, SCENE_NAMES, aichaAnchor, friendsRings, stageOf, storyPosition, weekCount, wheelAnchors } from './story.js';
 import '../styles/landing.css';
 
-/* The page supplies scroll progress and the two artwork frames. The hero records stillness for the visit. */
+/* The page supplies scroll progress and the hero frame. The hero records stillness for the visit. */
 const visit = { heroDone: false, keyboardAt: 0, progress: 0, vw: 0 };
-const FINAL_SCENE = SCENE_NAMES.length - 1;
 
 /* "ع · FR · EN" (brief §4): three buttons, the current one pressed. */
 function LangSwitch({ value, onChange, label }) {
@@ -81,6 +80,8 @@ export default function Landing() {
   const t = useLandingT();
   const { lang, setLang } = useLang();
   const [active, setActive] = useState(0);
+  const scene = SCENE_NAMES[active];
+  const closing = scene === undefined;
   const [done, setDone] = useState(visit.heroDone);
   // Static mode: why, or null while the dots run (motion.js). The system's reasons can change live.
   const [sys, setSys] = useState(() => systemReason(readSystem()));
@@ -103,7 +104,6 @@ export default function Landing() {
   const doneRef = useRef(visit.heroDone);
   const labels = useRef({}); // id → element
   const labelOn = useRef(new Set());
-  const closingRef = useRef(null);
   const measureRef = useRef(null);
   const prefetch = () => { loadApp().catch(() => {}); };
   // Static labels go where staticAnchors says, once per change (no frames to move them).
@@ -170,14 +170,14 @@ export default function Landing() {
 
   // Static mode: the labels in their places, again when the frame, the direction or the words change.
   useLayoutEffect(() => { if (still) placeStatic(); });
-  // Back to the dots: the labels start hidden, and the frames move them.
+  // Clear the viewport labels when switching motion modes or leaving the animated scenes.
   useLayoutEffect(() => {
     if (still) return;
     for (const el of Object.values(labels.current)) {
       el.__on = false; el.__tr = null; el.style.transform = ''; el.classList.remove('is-on');
     }
     labelOn.current.clear();
-  }, [still]);
+  }, [still, closing]);
 
   /* "Pause motion" in the footer: the same per-device setting as the app's (brief §26). */
   const togglePause = () => {
@@ -200,7 +200,6 @@ export default function Landing() {
     let raf = 0;
     const observer = new ResizeObserver(() => schedule());
     if (orbitRef.current) observer.observe(orbitRef.current);
-    if (closingRef.current) observer.observe(closingRef.current);
     const measure = () => {
       raf = 0;
       const y = window.scrollY, vh = window.innerHeight, vw = document.documentElement.clientWidth;
@@ -224,20 +223,6 @@ export default function Landing() {
         const rtl = document.documentElement.dir === 'rtl';
         setView((v) => (v.w === vw && v.h === h && v.rtl === rtl ? v : { w: vw, h, rtl }));
         return;
-      }
-      if (closingRef.current) {
-        const box = closingRef.current.getBoundingClientRect();
-        const closing = closingPosition(box, secs[FINAL_SCENE].top, scroll);
-        if (closing.visible) {
-          visit.closingBox = box;
-          visit.closingProgress = closing.progress;
-          landingRef.current.style.setProperty('--closing-clip', clipTo(box, vw, vh));
-          // The legible SVG carries the opening beat while the field springs into the same frame.
-          const particles = Math.min(1, Math.max(0, (closing.progress - 0.12) / 0.18));
-          landingRef.current.style.setProperty('--closing-particles', particles.toFixed(3));
-          setActive(FINAL_SCENE);
-          return;
-        }
       }
       setActive(pos.active);
     };
@@ -266,15 +251,15 @@ export default function Landing() {
   const [bestText, thisText, exampleText] = parts(t('s4_numbers'));
   const thisWeek = splitScore(thisText || '');
   return (
-    <div ref={landingRef} className={'landing' + (still ? ' is-static' : '')} data-static={reason || undefined} data-hero={active === 0} data-closing={active === FINAL_SCENE}>
+    <div ref={landingRef} className={'landing' + (still ? ' is-static' : '')} data-static={reason || undefined} data-hero={active === 0}>
       <header className="landing-header">
         <Brand className="landing-logo" label={t('home_link')} />
         <LangSwitch value={lang} onChange={setLang} label={t('language')} />
         <Button size="sm" href="/start" onPointerEnter={prefetch} onFocus={prefetch} onPointerDown={prefetch}>{t('cta')}</Button>
       </header>
 
-      {still ? null : (
-        <DotField scene={SCENE_NAMES[active]} state={visit} onFrame={onFrame} onUnsupported={() => setNoGL(true)} />
+      {still || closing ? null : (
+        <DotField scene={scene} state={visit} onFrame={onFrame} onUnsupported={() => setNoGL(true)} />
       )}
 
       <main>
@@ -363,17 +348,12 @@ export default function Landing() {
         </section>
 
         <section className="scene scene-5" data-scene="5" aria-labelledby="s5-title">
-          <div className="closing-frame">
-            <div ref={closingRef} className="closing-art" aria-hidden="true">
-              {still || active === FINAL_SCENE ? <StaticShape scene={5} /> : null}
-            </div>
-            <div className="closing-copy">
-              <h2 id="s5-title">{t('s5_eyebrow')}</h2>
-              <p>{t('s5_text')}</p>
-              <Button href="/start" onPointerEnter={prefetch} onFocus={prefetch} onPointerDown={prefetch}>
-                {t('cta')} <Icon name="arrow-forward" size={18} />
-              </Button>
-            </div>
+          <div className="closing-copy">
+            <h2 id="s5-title">{t('s5_eyebrow')}</h2>
+            <p>{t('s5_text')}</p>
+            <Button href="/start" onPointerEnter={prefetch} onFocus={prefetch} onPointerDown={prefetch}>
+              {t('cta')} <Icon name="arrow-forward" size={18} />
+            </Button>
           </div>
         </section>
       </main>

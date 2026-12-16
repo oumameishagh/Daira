@@ -4,11 +4,11 @@
    for the cost of a little arithmetic. */
 import { COLORS, SPARE, assignByAngle, gauss } from './dots.js';
 import {
-  AICHA, ARC_GAP, ARCS, BEST_GROWTH, BEST_R, SUKUN_SHARE, WHEEL_R, WORD,
-  aichaAnchor, arcSpans, friendsRings, isMobile, stageOf, weekCount, wheelAnchors, wordBox,
+  AICHA, ARC_GAP, ARCS, BEST_GROWTH, BEST_R, SUKUN_SHARE, WHEEL_R,
+  aichaAnchor, arcSpans, friendsRings, isMobile, stageOf, weekCount, wheelAnchors,
 } from './story.js';
 
-export { AICHA, ARCS, WORD, arcSpans, isMobile, weekCount };
+export { AICHA, ARCS, arcSpans, isMobile, weekCount };
 
 const TAU = Math.PI * 2;
 
@@ -391,123 +391,4 @@ export function best() {
   };
 }
 
-/* Scene 5: the word and the ring share the artwork's centre. The dots leave the Arabic word
-   from right to left, then settle in a ring without moving toward the action. */
-const KUFI = '"Reem Kufi"';
-const kufiReady = () => {
-  try { for (const face of document.fonts) if (face.family.replace(/"/g, '') === 'Reem Kufi' && face.status === 'loaded') return true; } catch { /* no FontFaceSet */ }
-  return false;
-};
-
-/* Every opaque pixel of the word, on a grid fine enough for n places, relative to the word's centre. */
-export function rasterWord(text, width, family) {
-  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-  g.font = `600 100px ${family}`;
-  const size = (100 * width) / Math.max(1, g.measureText(text).width);
-  const font = `600 ${size}px ${family}`;
-  g.font = font;
-  const mt = g.measureText(text);
-  const asc = Math.ceil(mt.actualBoundingBoxAscent || size * 0.9), desc = Math.ceil(mt.actualBoundingBoxDescent || size * 0.3);
-  const W = Math.ceil(width) + 8, H = asc + desc + 8;
-  c.width = W; c.height = H;
-  g.font = font; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#000';
-  g.fillText(text, W / 2, 4 + asc);
-  const a = g.getImageData(0, 0, W, H).data;
-  return { W, H, alpha: (x, y) => a[(y * W + x) * 4 + 3] };
-}
-
-/* Places on a grid over the opaque pixels: the grid step is chosen so there are at least n, then exactly n
-   are picked; with too few, places are reused with ±1.5 px jitter (brief §10). */
-export function pickPlaces(r, n) {
-  let ink = 0;
-  for (let y = 0; y < r.H; y++) for (let x = 0; x < r.W; x++) if (r.alpha(x, y) > 127) ink++;
-  const step = Math.max(1, Math.floor(Math.sqrt(ink / n)));
-  const px = [], py = [];
-  for (let y = 0; y < r.H; y += step) for (let x = 0; x < r.W; x += step) if (r.alpha(x, y) > 127) { px.push(x - r.W / 2); py.push(y - r.H / 2); }
-  return pickN(px, py, n);
-}
-export function pickN(px, py, n) {
-  const k = px.length, X = new Float32Array(n), Y = new Float32Array(n);
-  if (!k) return { x: X, y: Y };
-  if (k >= n) { // Evenly sample the ink grid so the lettering stays legible on a small canvas.
-    for (let i = 0; i < n; i++) {
-      const j = Math.floor((i + 0.5) * k / n);
-      X[i] = px[j]; Y[i] = py[j];
-    }
-  } else {
-    for (let i = 0; i < n; i++) {
-      const j = i % k, again = i >= k;
-      X[i] = px[j] + (again ? (Math.random() * 2 - 1) * 1.5 : 0);
-      Y[i] = py[j] + (again ? (Math.random() * 2 - 1) * 1.5 : 0);
-    }
-  }
-  return { x: X, y: Y };
-}
-
-/* Hold the readable word through the first quarter of the scene, then stagger its release by column. */
-export function wordMorph(progress, x, width) {
-  const delay = clamp01(0.5 - x / width) * 0.16;
-  return easeInOutCubic(clamp01((progress - 0.25 - delay) / 0.4));
-}
-
-export function word() {
-  let wx, wy, rx, ry, lastWidth = 0, withKufi = false, alive = true;
-  const centre = (f) => wordBox(f.state.closingBox || { left: 0, top: 0, width: f.w, height: f.h });
-
-  function shape(f, c) {
-    const n = f.n;
-    lastWidth = c.width;
-    withKufi = kufiReady();
-    const raster = rasterWord(WORD, c.width, withKufi ? `${KUFI}, "IBM Plex Sans Arabic", sans-serif` : '"IBM Plex Sans Arabic", sans-serif');
-    const P = pickPlaces(raster, n);
-    const ring = { x: new Float32Array(n), y: new Float32Array(n) };
-    for (let j = 0; j < n; j++) {
-      const angle = ((j + 0.5) / n) * TAU;
-      const radius = 1 + 0.088 * Math.sin(j * 12.9898) * Math.cos(j * 2.399963);
-      ring.x[j] = Math.sin(angle) * radius;
-      ring.y[j] = -Math.cos(angle) * radius;
-    }
-    const ringSlots = assignByAngle(P.x, P.y, ring.x, ring.y, n, 0, 0);
-    const slots = assignByAngle(f.x, f.y, P.x.map((x) => x + c.x), P.y.map((y) => y + c.y), n, c.x, c.y);
-    wx = new Float32Array(n); wy = new Float32Array(n);
-    rx = new Float32Array(n); ry = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const slot = slots[i];
-      wx[i] = P.x[slot]; wy[i] = P.y[slot];
-      rx[i] = ring.x[ringSlots[slot]]; ry[i] = ring.y[ringSlots[slot]];
-    }
-  }
-
-  return {
-    name: 'word',
-    enter(f) {
-      alive = true;
-      shape(f, centre(f));
-      hideSpare(f);
-      // While the local wordmark font loads, the Arabic text can already appear in the UI font.
-      if (!withKufi && document.fonts && document.fonts.load) {
-        document.fonts.load(`600 100px ${KUFI}`, WORD).then(() => {
-          if (alive && kufiReady() && !withKufi) shape(f, centre(f));
-        }, () => {});
-      }
-    },
-    update(f) {
-      const c = centre(f);
-      if (lastWidth !== c.width) shape(f, c);
-      const p = f.state.closingProgress || 0;
-      for (let i = 0; i < f.n; i++) {
-        const mix = wordMorph(p, wx[i], c.width);
-        f.tx[i] = c.x + wx[i] + (rx[i] * c.radius - wx[i]) * mix;
-        f.ty[i] = c.y + wy[i] + (ry[i] * c.radius - wy[i]) * mix;
-        setColor(f, i, mix > 0.5 ? COLORS.teal : COLORS.ink, 1 - 0.56 * mix);
-        f.tl[i] = mix < 0.5 ? 1 : 0;
-      }
-      calm(f, 0.045);
-      f.repelS = 0;
-      f.anchors = null;
-    },
-    leave() { alive = false; },
-  };
-}
-
-export const SCENES = { chaos, ring, hero, friends, wheel, best, word };
+export const SCENES = { chaos, ring, hero, friends, wheel, best };

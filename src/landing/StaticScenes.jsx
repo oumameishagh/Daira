@@ -2,10 +2,10 @@
    motion paused there is no canvas: each scene shows the final shape of its dots as an inline SVG, in the
    same place and the same colours (the geometry comes from story.js, as for the dots). A band of dots is a
    few dotted strokes (a zero-length dash with round caps every few px), so a shape is a handful of elements.
-   The middle scenes use viewport coordinates. The hero and the closing artwork have their own frames. */
+   The middle scenes use viewport coordinates. The hero has its own frame. */
 import {
-  AICHA, BEST_GROWTH, BEST_R, KUFI_METRICS, WHEEL_R, WORD,
-  arcSpans, friendsRings, stageOf, wordBox,
+  AICHA, BEST_GROWTH, BEST_R, WHEEL_R,
+  arcSpans, friendsRings, stageOf,
 } from './story.js';
 
 /* Rows of dots across a band: [radial offset, dot diameter, spacing, opacity], in px. */
@@ -84,28 +84,8 @@ function HeroOrbit() {
   );
 }
 
-function ClosingWord() {
-  const { x, y, width } = wordBox({ left: 0, top: 0, width: 320, height: 210 });
-  const size = width / KUFI_METRICS.advance;
-  const baseline = y + (KUFI_METRICS.ascent - KUFI_METRICS.descent) * size / 2;
-  return (
-    <svg className="static-shape closing-static" viewBox="0 0 320 210" aria-hidden="true" focusable="false">
-      <defs>
-        <pattern id="st-word-dots" width="3.6" height="3.6" patternUnits="userSpaceOnUse">
-          <circle cx="1.8" cy="1.8" r="1.05" className="st-ink-dot" />
-        </pattern>
-      </defs>
-      <text
-        className="st-word" lang="ar" direction="rtl" x={x} y={baseline} textAnchor="middle"
-        fontSize={size} textLength={width} lengthAdjust="spacingAndGlyphs" fill="url(#st-word-dots)"
-      >{WORD}</text>
-    </svg>
-  );
-}
-
 export default function StaticShape({ scene, view }) {
   if (scene === 1) return <HeroOrbit />;
-  if (scene === 5) return <ClosingWord />;
   if (!view || !view.w || !view.h) return null;
   return (
     <svg className="static-shape" width={view.w} height={view.h} viewBox={`0 0 ${view.w} ${view.h}`} aria-hidden="true" focusable="false">

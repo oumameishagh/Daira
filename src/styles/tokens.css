@@ -112,7 +112,6 @@
   --dots-screen-max: 600; /* Ceiling for dots on any app screen. */
   --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "IBM Plex Sans Arabic", ui-monospace, monospace; /* Plex Mono has no Arabic: Arabic words in mono places fall back to the sans, never to a system monospace that breaks their joins. */
-  --font-kufi: "Reem Kufi", "IBM Plex Sans Arabic", sans-serif;
   --text-hero: 600 88px/1.05 var(--font-sans); /* Landing h1 on desktop: clamp(44px, 6vw, 88px). One per page. */
   --text-hero-mobile: 600 56px/1.05 var(--font-sans); /* Landing h1 at 700px and below: clamp(40px, 12vw, 56px). */
   --text-section-title: 600 52px/1.1 var(--font-sans); /* Landing scene titles: clamp(30px, 3.6vw, 52px). */
@@ -133,7 +132,6 @@
   --text-mono-sm: 500 14px/1.3 var(--font-mono); /* Code chips, progress values («8/10»), the stillness counter. */
   --text-hint: 400 12px/1.4 var(--font-mono); /* Landing hint and DOM labels that follow dots (uppercase in Latin), at 55% opacity for the hint. */
   --text-mono-xs: 400 10px/1.2 var(--font-mono); /* The stillness counter's label. */
-  --text-wordmark: 600 96px/1.2 var(--font-kufi); /* Only the large «دائرة» wordmark (and the landing's rasterised word). Never for UI text. */
 }
 .hero {
   font-family: var(--font-sans);
@@ -273,12 +271,5 @@
   font-size: 10px;
   line-height: 1.2;
   font-weight: 400;
-  letter-spacing: 0;
-}
-.wordmark {
-  font-family: var(--font-kufi);
-  font-size: 96px;
-  line-height: 1.2;
-  font-weight: 600;
   letter-spacing: 0;
 }

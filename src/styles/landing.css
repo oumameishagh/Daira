@@ -121,8 +121,6 @@
 .static-shape .st-amber { stroke: var(--amber); }
 .static-shape .st-violet { stroke: var(--violet); }
 .static-shape .st-rose { stroke: var(--rose); }
-.static-shape .st-ink-dot { fill: var(--ink); stroke: none; }
-.static-shape .st-word { font-family: "Reem Kufi", "IBM Plex Sans Arabic", sans-serif; font-weight: 600; }
 /* The labels sit in their frame, already there. */
 .landing.is-static .dot-label { position: absolute; will-change: auto; transition: none; }
 .landing.is-static .hero-complete { transition: none; }
@@ -166,7 +164,7 @@
   .landing-logo .wm { display: none; }
 }
 
-/* The opening and closing artwork have their own frames. The middle scenes use the full canvas. */
+/* The opening artwork has its own frame. The middle scenes use the full canvas. */
 .landing { isolation: isolate; }
 .landing main { z-index: auto; }
 .landing-header {
@@ -182,10 +180,6 @@
 .landing-header .dr-btn { background: transparent; border-color: var(--ink-20); color: var(--ink); min-block-size: 44px; }
 .landing-header .dr-btn:hover { background: var(--card); }
 .landing[data-hero="true"] .dots-canvas { z-index: 1; clip-path: var(--orbit-clip, inset(50%)); }
-.landing[data-closing="true"] .dots-canvas {
-  z-index: 1; clip-path: var(--closing-clip, inset(50%)); opacity: var(--closing-particles, 0);
-}
-.landing[data-closing="true"]:not(.is-static) .closing-static { opacity: calc(1 - var(--closing-particles, 0)); }
 .scene:not(.scene-1) .scene-text { position: relative; z-index: 1; background: var(--paper); }
 .scene:not(.scene-1) .scene-frame { padding-inline-start: var(--page-inset); }
 .scene:not(.scene-1) h2 { font-family: var(--font-display); font-weight: 400; }
@@ -252,28 +246,18 @@
 .pre-hero .scene-1 { padding-block-start: 0; }
 .pre-hero .orbit-guides::before { border-style: dotted; border-color: var(--mint); }
 
-/* The ending grows with its copy. Both forms of the artwork stay in the same bounded frame. */
-.landing .scene-5 { block-size: auto; padding-block: clamp(18px, 4vw, 56px) var(--space-3); }
-.closing-frame {
-  display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  grid-template-areas: "copy art"; align-items: center; gap: clamp(24px, 6vw, 92px);
-  max-inline-size: var(--size-shell); margin-inline: auto;
+/* The closing text and action share the centre of the page. */
+.landing .scene-5 {
+  display: grid; align-content: center; block-size: auto; min-block-size: min(64svh, 640px);
+  padding-block: clamp(28px, 5vw, 72px);
   padding-inline: max(var(--page-inset), var(--safe-inline-start)) max(var(--page-inset), var(--safe-inline-end));
 }
-.closing-art {
-  position: relative; grid-area: art; display: grid; place-items: center;
-  inline-size: 100%; block-size: clamp(200px, 34vw, 400px);
-  border: 1px solid var(--hairline); border-radius: var(--radius-panel);
-  background: var(--mint-soft); overflow: hidden;
+.closing-copy {
+  display: grid; justify-items: center; gap: clamp(12px, 2vw, 22px);
+  max-inline-size: 680px; margin-inline: auto; text-align: center;
 }
-.closing-art::before {
-  content: ""; position: absolute; block-size: 88%; aspect-ratio: 1; max-inline-size: 88%;
-  border: 1px solid var(--teal); border-radius: 50%; opacity: .16;
-}
-.closing-art .closing-static { inset: 0; inline-size: 100%; block-size: 100%; overflow: hidden; z-index: auto; }
-.closing-copy { grid-area: copy; display: grid; justify-items: start; gap: clamp(12px, 2vw, 22px); }
 .closing-copy h2 { font-size: clamp(32px, 5vw, 62px); text-wrap: balance; }
-.closing-copy p { color: var(--muted); font-size: clamp(16px, 1.5vw, 19px); max-inline-size: 42ch; }
+.closing-copy p { color: var(--muted); font-size: clamp(16px, 1.5vw, 19px); max-inline-size: 54ch; text-wrap: pretty; }
 .closing-copy .dr-btn > span { display: inline-flex; align-items: center; gap: var(--space-2); }
 
 @media (max-width: 850px) {
@@ -283,8 +267,6 @@
   .hero-panel { aspect-ratio: auto; block-size: clamp(258px, 68vw, 450px); }
   .hero-panel-head { padding-block: 14px 5px; }
   .hero-panel-foot { min-block-size: 48px; padding-block: 6px 12px; }
-  .closing-frame { grid-template-columns: minmax(0, 1fr); grid-template-areas: "art" "copy"; gap: var(--space-5); }
-  .closing-art { block-size: clamp(190px, 57vw, 310px); }
   .closing-copy h2 { font-size: clamp(31px, 8vw, 46px); }
 }
 @media (max-width: 430px) {

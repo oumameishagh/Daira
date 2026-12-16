@@ -1,20 +1,21 @@
 /* Which scene the viewport is in, and how far through it (brief §10). A scene takes over when its section's
    top reaches the middle of the viewport, and its progress runs 0 → 1 until its section has played out: its
-   bottom at the bottom of the viewport (the end of the sticky part for scenes 2 and 4, fully in view for
-   the others), or, for the last scene, the end of the page. Scene 1's progress is not used.
+   bottom at the bottom of the viewport. The final section is text only. It also takes over if the footer
+   is reached before the short closing section can cross the viewport midpoint. Scene 1's progress is unused.
    sections: [{ top, height }] in page coordinates; returns { active, progress }. */
 export function storyPosition(sections, { scrollY, vh, docHeight }) {
   const mid = scrollY + vh / 2;
+  const closing = sections.length - 1;
+  if (mid >= sections[closing].top || scrollY + vh >= docHeight - 1) return { active: closing, progress: 1 };
   let active = 0;
-  for (let i = 1; i < sections.length; i++) if (mid >= sections[i].top) active = i;
+  for (let i = 1; i < closing; i++) if (mid >= sections[i].top) active = i;
   const s = sections[active];
-  const end = active === sections.length - 1 ? docHeight - vh / 2 : s.top + s.height - vh / 2;
-  const span = end - s.top;
+  const span = s.height - vh / 2;
   const progress = span > 0 ? Math.min(1, Math.max(0, (mid - s.top) / span)) : 1;
   return { active, progress };
 }
 
-export const SCENE_NAMES = ['hero', 'friends', 'wheel', 'best', 'word'];
+export const SCENE_NAMES = ['hero', 'friends', 'wheel', 'best'];
 
 /* ---------- geometry, shared by the dots (scenes.js) and the static shapes (StaticScenes.jsx) ----------
    Angles are measured from 12 o'clock; a shape runs clockwise in LTR and counter-clockwise in RTL. */
@@ -92,29 +93,3 @@ export function wheelAnchors({ cx, cy, u }, rtl) {
    its number counts 19 → 22 (growth x, 0…1). */
 export const BEST_R = 0.2, BEST_GROWTH = 0.1;
 export const weekCount = (x) => 19 + Math.floor(3 * Math.min(1, Math.max(0, x)) + 1e-9);
-
-/* The closing word and ring use the same centre inside the artwork's own frame. */
-export const WORD = 'دائرة';
-export function wordBox({ left, top, width, height }) {
-  return {
-    x: left + width / 2,
-    y: top + height / 2,
-    width: Math.max(1, Math.round(Math.min(width * 0.77, height * 1.24, 520))),
-    radius: Math.min(width, height) * 0.39,
-  };
-}
-
-/* Start once the chapter reaches mid-screen or the artwork is already fully in view. */
-export function closingPosition(box, sectionTop, { scrollY, vh, docHeight }) {
-  const artTop = scrollY + box.top;
-  const start = Math.min(sectionTop - vh / 2, artTop + box.height - 0.9 * vh);
-  const end = Math.min(artTop + box.height / 2 - 0.28 * vh, docHeight - vh);
-  return {
-    visible: scrollY >= start,
-    progress: end > start ? Math.min(1, Math.max(0, (scrollY - start) / (end - start))) : Number(scrollY >= end),
-  };
-}
-
-/* Reem Kufi 600 for the word, per px of font size (measured in Chromium): its advance, and its ink above
-   and below the baseline. The static word is sized and centred with them, like the rasterised one. */
-export const KUFI_METRICS = { advance: 2.018, ascent: 0.8, descent: 0.21 };

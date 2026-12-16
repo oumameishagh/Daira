@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SPARE, COLORS } from '../../src/landing/dots.js';
-import { friends, wheel, best, arcSpans, weekCount, pickN, stage, AICHA, wordMorph } from '../../src/landing/scenes.js';
-import { closingPosition, storyPosition, ARCS, SCENE_NAMES } from '../../src/landing/story.js';
+import { friends, wheel, best, arcSpans, weekCount, stage, AICHA } from '../../src/landing/scenes.js';
+import { storyPosition, ARCS, SCENE_NAMES } from '../../src/landing/story.js';
 
 const DT = 1 / 60;
 const TAU = Math.PI * 2;
@@ -24,9 +24,9 @@ const same = (a, b) => Math.abs(a - b) < 1e-6;
 const isColor = (f, i, c) => same(f.tr[i], c[0]) && same(f.tg[i], c[1]) && same(f.tb[i], c[2]);
 
 describe('scroll story (brief §10)', () => {
-  // 800 px viewport: hero 100 vh, scene 2 180 vh, scene 3 100 vh, scene 4 140 vh, scene 5 100 vh, footer 100 px.
-  const secs = [[0, 800], [800, 1440], [2240, 800], [3040, 1120], [4160, 800]].map(([top, height]) => ({ top, height }));
-  const at = (scrollY) => storyPosition(secs, { scrollY, vh: 800, docHeight: 5060 });
+  // 800 px viewport, four animated scenes, a 220 px closing section and a 100 px footer.
+  const secs = [[0, 800], [800, 1440], [2240, 800], [3040, 1120], [4160, 220]].map(([top, height]) => ({ top, height }));
+  const at = (scrollY) => storyPosition(secs, { scrollY, vh: 800, docHeight: 4480 });
 
   it('a scene takes over when its section reaches the middle of the viewport', () => {
     expect(at(0).active).toBe(0);
@@ -34,10 +34,9 @@ describe('scroll story (brief §10)', () => {
     expect(at(400)).toEqual({ active: 1, progress: 0 });
     expect(at(1840).active).toBe(2);
     expect(at(2640).active).toBe(3);
-    expect(at(3760).active).toBe(4);
   });
 
-  it('progress runs to 1 when the section has played out: its sticky part, or the end of the page', () => {
+  it('progress runs to 1 at the end of the animated section', () => {
     expect(at(800).progress).toBeCloseTo(400 / 1040, 6); // scene 2 pinned: its text is centred
     expect(at(1440).progress).toBe(1); // scene 2's bottom at the viewport's bottom
     expect(at(1800).progress).toBe(1); // held until scene 3 takes over
@@ -45,12 +44,12 @@ describe('scroll story (brief §10)', () => {
     expect(at(2240).progress).toBe(1); // scene 3 fills the viewport
     expect(at(3240).progress).toBeCloseTo(600 / 720, 6); // scene 4 grows while it pins
     expect(at(3360).progress).toBe(1); // the end of its sticky part
-    expect(at(4010).progress).toBeCloseTo(250 / 500, 6);
-    expect(at(4260)).toEqual({ active: 4, progress: 1 }); // the end of the page
   });
 
-  it('names the five scenes in order', () => {
-    expect(SCENE_NAMES).toEqual(['hero', 'friends', 'wheel', 'best', 'word']);
+  it('hands off to the text section even when it cannot reach the midpoint', () => {
+    expect(at(3670)).toEqual({ active: 3, progress: 1 });
+    expect(at(3680)).toEqual({ active: 4, progress: 1 });
+    expect(SCENE_NAMES).toEqual(['hero', 'friends', 'wheel', 'best']);
   });
 });
 
@@ -217,44 +216,5 @@ describe('scene 4: you vs your best week', () => {
 
   it('this week counts 19 → 22', () => {
     expect([0, 0.2, 0.34, 0.5, 0.67, 0.99, 1, 2].map(weekCount)).toEqual([19, 19, 20, 20, 21, 21, 22, 22]);
-  });
-});
-
-describe('scene 5: exactly N places from the word', () => {
-  it('more pixels than dots: exactly N distinct ones', () => {
-    const px = [], py = [];
-    for (let i = 0; i < 5000; i++) { px.push(i); py.push(-i); }
-    const P = pickN(px, py, 1200);
-    expect(P.x.length).toBe(1200);
-    const seen = new Set();
-    for (let i = 0; i < 1200; i++) { expect(P.y[i]).toBe(-P.x[i]); seen.add(P.x[i]); }
-    expect(seen.size).toBe(1200);
-  });
-
-  it('fewer pixels than dots: every pixel used, then reused within ±1.5 px', () => {
-    const px = [0, 10, 20], py = [0, 0, 0];
-    const P = pickN(px, py, 10);
-    expect(P.x.length).toBe(10);
-    for (let i = 0; i < 3; i++) expect([P.x[i], P.y[i]]).toEqual([px[i], 0]);
-    for (let i = 3; i < 10; i++) {
-      expect(Math.abs(P.x[i] - px[i % 3])).toBeLessThanOrEqual(1.5);
-      expect(Math.abs(P.y[i])).toBeLessThanOrEqual(1.5);
-    }
-  });
-});
-
-describe('the closing transition', () => {
-  it('starts with the artwork in view and finishes by the end of a short page', () => {
-    const at = (scrollY) => closingPosition({ top: 4020 - scrollY, height: 200 }, 4000, { scrollY, vh: 844, docHeight: 4600 });
-    expect(at(3400)).toEqual({ visible: false, progress: 0 });
-    expect(at(3470)).toMatchObject({ visible: true });
-    expect(at(3575).progress).toBeGreaterThan(at(3470).progress);
-    expect(at(3756)).toEqual({ visible: true, progress: 1 });
-  });
-
-  it('holds the word, releases the rightmost particles first, and settles the whole circle', () => {
-    expect(wordMorph(0.25, 100, 200)).toBe(0);
-    expect(wordMorph(0.5, 100, 200)).toBeGreaterThan(wordMorph(0.5, -100, 200));
-    expect(wordMorph(0.82, -100, 200)).toBe(1);
   });
 });
