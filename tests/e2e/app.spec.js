@@ -24,16 +24,16 @@ test('an app page without an account goes to /start', async ({ page }) => {
   await expect(page.locator('input')).toBeFocused();
 });
 
-test('/week?demo=1 shows the "Sample data" badge, without an account', async ({ page }) => {
+test('/week?demo=1 shows the "Sample week" badge, without an account', async ({ page }) => {
   await page.goto('/week?demo=1');
   await expect(page).toHaveURL(/\/week\?demo=1$/);
-  await expect(page.locator('.week-sample')).toHaveText('Sample data');
+  await expect(page.locator('.week-sample')).toHaveText('Sample week');
   await expect(page.locator('.week-score-value')).toHaveText('22/28');
 });
 
 test('the primary landing action continues through onboarding to circle creation', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: 'Create your first circle' }).click();
+  await page.getByRole('link', { name: 'Start my first circle' }).click();
   await expect(page).toHaveURL(/\/start\?create=1$/);
   await page.locator('input').fill('Noor');
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -51,17 +51,17 @@ test('the jury demo completes and opens the sample week without contacting Fireb
   const firebase = [];
   page.on('request', (request) => { if (/:8080\/|:9099\//.test(request.url())) firebase.push(request.url()); });
   await page.goto('/');
-  await page.getByRole('link', { name: 'Watch the demo' }).click();
-  await expect(page.getByText('Demo · simulated data')).toBeVisible();
-  await page.getByRole('button', { name: 'Create sample circle' }).click();
+  await page.getByRole('link', { name: 'Try the demo' }).click();
+  await expect(page.getByText('Demo · Sample data')).toBeVisible();
+  await page.getByRole('button', { name: 'Create a demo circle' }).click();
   await expect(page.locator('.living-orb')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Add sample participants' }).click();
+  await page.getByRole('button', { name: 'Add demo friends' }).click();
   await expect(page.locator('.living-orb')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Start sample focus' }).click();
+  await page.getByRole('button', { name: 'Try a focus session' }).click();
   await expect(page.getByRole('timer')).toHaveText('00:12');
-  await expect(page.getByRole('heading', { name: 'Session complete' })).toBeVisible({ timeout: 16_000 });
-  await page.getByRole('link', { name: 'See the sample week' }).click();
-  await expect(page.locator('.week-sample')).toHaveText('Sample data');
+  await expect(page.getByRole('heading', { name: 'You finished the session!' })).toBeVisible({ timeout: 16_000 });
+  await page.getByRole('link', { name: 'Explore the sample week' }).click();
+  await expect(page.locator('.week-sample')).toHaveText('Sample week');
   await expect(page.locator('.week-day.is-recorded')).toHaveCount(7);
   expect(firebase).toEqual([]);
 });

@@ -108,6 +108,11 @@
   color: var(--muted); background: var(--card);
 }
 .s4-best { color: var(--muted); }
+/* Leaving the story: the last shape and each scene's labels fade where they are as their frame scrolls
+   away, instead of staying fixed while the text slides up through them (--field-fade, --label-fade:
+   written on scroll by Landing). On the label's children, so it adds to the label's own fade, without lag. */
+.landing:not(.is-static) .dots-canvas { opacity: var(--field-fade, 1); }
+.landing:not(.is-static) .dot-label > * { opacity: var(--label-fade, 1); }
 
 /* ---------- static mode (brief §26): each scene's final shape as an SVG, no canvas ----------
    The SVG covers the frame at the frame's own size in px (left: 0, like the coordinates), behind the text.

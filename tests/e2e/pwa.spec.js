@@ -34,10 +34,10 @@ test('offline: the landing opens from the cache; the app, never loaded, says so 
   await cached(page, /\/assets\/field-/);
   await goOffline(page);
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Put your phone down. Find your focus.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Phones down. Let’s study together.');
   await expect(page.locator('canvas#dots')).toBeAttached();
   await page.goto('/start');
-  await expect(page.getByRole('alert')).toContainText('Daira could not load. Check your connection and try again.');
+  await expect(page.getByRole('alert')).toContainText('We couldn’t open Daira. Check your connection and give it another try.');
   await goOffline(page, false);
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('input')).toBeVisible();
@@ -51,6 +51,6 @@ test('offline after using the app: /home and the sample week still open', async 
   await page.reload();
   await expect(page.getByRole('navigation')).toBeVisible();
   await page.goto('/week?demo=1');
-  await expect(page.locator('.week-sample')).toHaveText('Sample data');
+  await expect(page.locator('.week-sample')).toHaveText('Sample week');
   await goOffline(page, false);
 });

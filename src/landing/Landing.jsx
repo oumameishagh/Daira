@@ -18,7 +18,7 @@ import DotField from './DotField.jsx';
 import StaticShape from './StaticScenes.jsx';
 import { fmtStill } from './format.js';
 import { readSystem, systemReason, watchSystem } from './motion.js';
-import { ARCS, SCENE_NAMES, aichaAnchor, friendsRings, stageOf, storyPosition, weekCount, wheelAnchors } from './story.js';
+import { ARCS, SCENE_NAMES, aichaAnchor, exitOpacity, friendsRings, stageOf, storyPosition, weekCount, wheelAnchors } from './story.js';
 import '../styles/landing.css';
 
 /* The page supplies scroll progress and the hero frame. The hero records stillness for the visit. */
@@ -63,6 +63,12 @@ function staticAnchors(view) {
     ...wheelAnchors(st, view.rtl).map((L) => ({ ...L, on: true })),
     { id: 's4', x: st.cx, y: st.cy, ux: 0, uy: 0, on: true, n: weekCount(1) },
   ];
+}
+
+/* A custom property, written only when it changes (scroll writes these every frame it moves). */
+function setVar(el, name, value) {
+  const v = value.toFixed(3);
+  if (el && el.style.getPropertyValue(name) !== v) el.style.setProperty(name, v);
 }
 
 function clipTo(box, width, height) {
@@ -170,11 +176,16 @@ export default function Landing() {
 
   // Static mode: the labels in their places, again when the frame, the direction or the words change.
   useLayoutEffect(() => { if (still) placeStatic(); });
-  // Clear the viewport labels when switching motion modes or leaving the animated scenes.
+  // Leaving the animated scenes, the viewport labels fade out where they are. Switching motion modes, they
+  // also lose their place: static mode puts them in their frame, the dots' frames in the viewport.
+  const modeRef = useRef(still);
   useLayoutEffect(() => {
+    const modeChanged = modeRef.current !== still;
+    modeRef.current = still;
     if (still) return;
     for (const el of Object.values(labels.current)) {
-      el.__on = false; el.__tr = null; el.style.transform = ''; el.classList.remove('is-on');
+      el.__on = false; el.classList.remove('is-on');
+      if (modeChanged) { el.__tr = null; el.style.transform = ''; }
     }
     labelOn.current.clear();
   }, [still, closing]);
@@ -203,7 +214,8 @@ export default function Landing() {
     const measure = () => {
       raf = 0;
       const y = window.scrollY, vh = window.innerHeight, vw = document.documentElement.clientWidth;
-      const secs = [...document.querySelectorAll('.landing main > section')].map((el) => {
+      const els = [...document.querySelectorAll('.landing main > section')];
+      const secs = els.map((el) => {
         const r = el.getBoundingClientRect();
         return { top: r.top + y, height: r.height };
       });
@@ -224,6 +236,11 @@ export default function Landing() {
         setView((v) => (v.w === vw && v.h === h && v.rtl === rtl ? v : { w: vw, h, rtl }));
         return;
       }
+      // A scene that scrolls away takes its labels with it (on its own section, so the one before keeps the
+      // value it left with while its labels fade out). The last shape has no next one to become: it fades too.
+      const out = exitOpacity(pos.exit);
+      if (pos.active > 0) setVar(els[pos.active], '--label-fade', out);
+      setVar(landingRef.current, '--field-fade', pos.active >= SCENE_NAMES.length - 1 ? out : 1);
       setActive(pos.active);
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };

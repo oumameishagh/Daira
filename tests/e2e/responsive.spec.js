@@ -46,8 +46,8 @@ for (const lang of ['en', 'fr', 'ar']) {
       await expect(page.locator('.demo-stage')).toBeVisible();
       await checkWidths(page, `${lang} demo`);
       if (lang === 'en') {
-        await page.getByRole('button', { name: 'Create sample circle' }).click();
-        await page.getByRole('button', { name: 'Add sample participants' }).click();
+        await page.getByRole('button', { name: 'Create a demo circle' }).click();
+        await page.getByRole('button', { name: 'Add demo friends' }).click();
         await capture(page, info, 'after-demo');
       }
       await page.goto('/week?demo=1');

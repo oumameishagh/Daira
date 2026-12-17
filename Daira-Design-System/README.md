@@ -13,11 +13,11 @@ The feeling is calm, warm, literate and premium: ink on paper, not neon in space
 
 ## Voice and copy
 
-- Write short, plain sentences. Calm, never cheerful-loud: no exclamation marks, no emoji, no confetti words (“Amazing!”, “Crushing it”).
-- Never guilt. Say what happened and what helps: «العودة هي ما يهم.» / “Coming back is what counts.” Never “You broke your streak” or “You failed”.
-- Keep Arabic gender-neutral with noun phrases instead of gendered verbs: «عائشة · خارج الدائرة», not «خرجت عائشة».
-- Errors: one sentence, what happened then what to do, no “Error:” prefix: «لا توجد دائرة بهذا الرمز. تحقق منه وحاول مجددًا.»
-- Instructions are gentle imperatives: «ضع هاتفك على الطاولة، واترك هذه الشاشة مفتوحة.» / «استراحة للجميع. قف واشرب بعض الماء.»
+- Write short, welcoming sentences. Save exclamation points for moments worth celebrating, such as finishing a session.
+- Acknowledge interruptions and make it easy to come back. «المقاطعات جزء من اليوم. يمكنك دائمًا أن تعود إلى تركيزك.» / “Life interrupts. You can always find your focus again.”
+- Use gender-neutral Arabic presence labels such as «{name} · خارج شاشة الجلسة».
+- Tell people what happened and give them a next step. «لم نجد دائرة بهذا الرمز. تأكّد من الرمز الذي شاركه معك صديقك.»
+- Give instructions with gentle imperatives. «ضع هاتفك جانبًا واترك هذه الشاشة مفتوحة. لنبدأ معًا.» / “Set your phone down and leave this screen open. Let’s get started together.”
 - Sentence case in French and English: “Start session”, “Join with a code”.
 - Arabic (RTL) is the main language; French and English are full translations, not afterthoughts. Every string lives in `src/i18n/{ar,fr,en}.json`; the Copy section lists them.
 - Numbers use Western digits in every language and stay LTR inside `<bdi>`: «38:12», «22/28», «K7M2».

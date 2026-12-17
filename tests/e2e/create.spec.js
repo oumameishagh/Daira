@@ -19,7 +19,7 @@ test('a slow creation, tapped again after the wait ran out, makes one circle and
   await sheet.getByRole('button', { name: 'Create a circle' }).click();
 
   // The wait runs out: the page says so, and keeps the fields as they were sent.
-  await expect(sheet.getByRole('alert')).toHaveText('Daira could not reach the internet. Check your connection and try again.', { timeout: 12_000 });
+  await expect(sheet.getByRole('alert')).toHaveText('We couldn’t connect. Check your internet connection and try again.', { timeout: 12_000 });
   await expect(name).toBeDisabled();
   await expect(sheet.getByRole('button', { name: 'More' })).toBeDisabled();
 

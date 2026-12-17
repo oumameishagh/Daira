@@ -39,8 +39,13 @@ function LoadFailed() {
 
 function Routes() {
   useLinkInterception();
+  const t = useLandingT();
   const loc = useLocation();
   const redirect = redirectFor(loc.path, loc.search, getUser());
+  useLayoutEffect(() => {
+    document.title = t('page_title');
+    document.querySelector('meta[name="description"]')?.setAttribute('content', t('page_description'));
+  }, [t]);
   useLayoutEffect(() => {
     if (redirect) navigate(redirect, { replace: true });
   }, [redirect]);
@@ -50,7 +55,7 @@ function Routes() {
   if (route.name === 'landing') return <Landing />;
   return (
     <AppLoadBoundary>
-      <Suspense fallback={<div className="app-loading"><Loader /></div>}>
+      <Suspense fallback={<div className="app-loading"><Loader label={t('loading')} /></div>}>
         <AppRoot route={route} params={params} query={loc.query} path={loc.path} />
       </Suspense>
     </AppLoadBoundary>

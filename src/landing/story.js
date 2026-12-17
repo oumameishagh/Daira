@@ -2,17 +2,30 @@
    top reaches the middle of the viewport, and its progress runs 0 → 1 until its section has played out: its
    bottom at the bottom of the viewport. The final section is text only. It also takes over if the footer
    is reached before the short closing section can cross the viewport midpoint. Scene 1's progress is unused.
-   sections: [{ top, height }] in page coordinates; returns { active, progress }. */
+   exit (0 → 1) is how far the scene has left: 0 while its frame is pinned, rising once its section's bottom
+   passes the viewport's bottom, 1 when the next section takes over (1 in the closing section).
+   sections: [{ top, height }] in page coordinates; returns { active, progress, exit }. */
 export function storyPosition(sections, { scrollY, vh, docHeight }) {
   const mid = scrollY + vh / 2;
   const closing = sections.length - 1;
-  if (mid >= sections[closing].top || scrollY + vh >= docHeight - 1) return { active: closing, progress: 1 };
+  if (mid >= sections[closing].top || scrollY + vh >= docHeight - 1) return { active: closing, progress: 1, exit: 1 };
   let active = 0;
   for (let i = 1; i < closing; i++) if (mid >= sections[i].top) active = i;
   const s = sections[active];
   const span = s.height - vh / 2;
   const progress = span > 0 ? Math.min(1, Math.max(0, (mid - s.top) / span)) : 1;
-  return { active, progress };
+  const from = s.top + s.height - vh; // the frame lets go
+  const to = Math.min(sections[active + 1].top - vh / 2, docHeight - 1 - vh); // the next section takes over
+  const exit = to > from ? Math.min(1, Math.max(0, (scrollY - from) / (to - from))) : scrollY >= from ? 1 : 0;
+  return { active, progress, exit };
+}
+
+/* How much of a leaving shape and its labels is still there: 1 → 0 over the first half of its exit, so it
+   is gone before the text scrolling up past it reaches it (smoothstep, both ways with the scroll). */
+export const FADE_END = 0.5;
+export function exitOpacity(exit) {
+  const x = Math.min(1, Math.max(0, exit / FADE_END));
+  return 1 - x * x * (3 - 2 * x);
 }
 
 export const SCENE_NAMES = ['hero', 'friends', 'wheel', 'best'];

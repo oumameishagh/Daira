@@ -8,10 +8,10 @@ test('a check-in saved offline says the day is saved, and never that it failed',
   await signUp(phone, 'Nour');
 
   await goOffline(phone);
-  await phone.locator('.checkin-card').getByRole('button', { name: 'Answer 2 questions' }).click();
-  const sheet = phone.getByRole('dialog', { name: 'How was your day?' });
+  await phone.locator('.checkin-card').getByRole('button', { name: 'Two quick questions' }).click();
+  const sheet = phone.getByRole('dialog', { name: 'Take a moment for today' });
   await sheet.getByRole('button', { name: 'Save' }).click();
-  await expect(sheet.getByRole('status')).toHaveText('Your day is saved.');
+  await expect(sheet.getByRole('status')).toHaveText('Your check-in is saved. Thanks for taking a moment for yourself.');
 
   // Past the wait for the server (5 s) and the score's follow-up: still no error.
   await phone.waitForTimeout(8000);

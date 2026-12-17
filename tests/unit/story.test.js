@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SPARE, COLORS } from '../../src/landing/dots.js';
 import { friends, wheel, best, arcSpans, weekCount, stage, AICHA } from '../../src/landing/scenes.js';
-import { storyPosition, ARCS, SCENE_NAMES } from '../../src/landing/story.js';
+import { storyPosition, exitOpacity, FADE_END, ARCS, SCENE_NAMES } from '../../src/landing/story.js';
 
 const DT = 1 / 60;
 const TAU = Math.PI * 2;
@@ -31,7 +31,7 @@ describe('scroll story (brief §10)', () => {
   it('a scene takes over when its section reaches the middle of the viewport', () => {
     expect(at(0).active).toBe(0);
     expect(at(399).active).toBe(0);
-    expect(at(400)).toEqual({ active: 1, progress: 0 });
+    expect(at(400)).toEqual({ active: 1, progress: 0, exit: 0 });
     expect(at(1840).active).toBe(2);
     expect(at(2640).active).toBe(3);
   });
@@ -47,9 +47,32 @@ describe('scroll story (brief §10)', () => {
   });
 
   it('hands off to the text section even when it cannot reach the midpoint', () => {
-    expect(at(3670)).toEqual({ active: 3, progress: 1 });
-    expect(at(3680)).toEqual({ active: 4, progress: 1 });
+    expect(at(3670)).toMatchObject({ active: 3, progress: 1 });
+    expect(at(3680)).toEqual({ active: 4, progress: 1, exit: 1 });
     expect(SCENE_NAMES).toEqual(['hero', 'friends', 'wheel', 'best']);
+  });
+
+  it('exit: 0 while a scene is pinned, then 0 → 1 as its frame lets go, until the next one takes over', () => {
+    expect(at(800).exit).toBe(0);
+    expect(at(1440).exit).toBe(0); // scene 2's bottom at the viewport's bottom: the frame lets go
+    expect(at(1640).exit).toBeCloseTo(0.5, 6);
+    expect(at(1839).exit).toBeCloseTo(399 / 400, 6);
+    expect(at(1840)).toMatchObject({ active: 2, exit: 0 }); // scene 3 takes over, pinned
+    expect(at(3240).exit).toBe(0); // scene 4 grows while it pins
+    expect(at(3360).exit).toBe(0);
+    // The footer arrives before scene 5 reaches the midpoint: the exit ends there instead (319 px, not 400).
+    expect(at(3520).exit).toBeCloseTo(160 / 319, 6);
+    expect(at(3670).exit).toBeCloseTo(310 / 319, 6);
+    expect(at(3680).exit).toBe(1);
+  });
+
+  it('a leaving shape fades out over the first half of its exit, back in when scrolling up', () => {
+    expect(exitOpacity(0)).toBe(1);
+    expect(exitOpacity(FADE_END / 2)).toBeCloseTo(0.5, 6);
+    expect(exitOpacity(FADE_END)).toBe(0);
+    expect(exitOpacity(1)).toBe(0);
+    let prev = 1;
+    for (let e = 0; e <= 1; e += 0.01) { const o = exitOpacity(e); expect(o).toBeLessThanOrEqual(prev); prev = o; }
   });
 });
 

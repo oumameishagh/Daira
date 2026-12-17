@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Daira",
   "short_name": "Daira",
-  "description": "Study with friends, phones down. Daira rewards balance, not hours.",
+  "description": "Make time to study with friends. Share a timer, take a break together, and give your phone a rest too.",
   "start_url": "/home",
   "scope": "/",
   "display": "standalone",

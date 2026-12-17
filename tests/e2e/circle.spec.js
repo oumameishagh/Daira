@@ -81,11 +81,11 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
   await test.step('B switches apps: grey on A within 2 s with a toast; coming back restores it', async () => {
     await setVisible(b, false);
     await expect(orbOf(a, 'S')).toHaveClass(/is-left/, { timeout: 2000 });
-    await expect(a.locator('.dr-toast', { hasText: 'Sidi · out of the circle' })).toBeVisible({ timeout: 2000 });
+    await expect(a.locator('.dr-toast', { hasText: 'Sidi · away from Daira' })).toBeVisible({ timeout: 2000 });
     expect(await redPixels(a), 'the "left" state is grey, never red').toBe(0);
     await setVisible(b, true);
     await expect(orbOf(a, 'S')).toHaveClass(/is-focus/, { timeout: 2000 });
-    await expect(a.locator('.dr-toast', { hasText: 'Sidi · back in the circle' })).toBeVisible({ timeout: 2000 });
+    await expect(a.locator('.dr-toast', { hasText: 'Sidi · here again' })).toBeVisible({ timeout: 2000 });
   });
 
   await test.step('the break starts on both phones together, and a phone writes it to the circle', async () => {
@@ -94,18 +94,18 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
     await expect.poll(async () => (await fsGet(`circles/${code}`)).phase, { timeout: 10_000 }).toBe('break');
   });
 
-  const summaryA = a.getByRole('dialog', { name: 'Session complete' });
+  const summaryA = a.getByRole('dialog', { name: 'You finished the session!' });
   await test.step('both summaries: focus minutes, times left, the circle +1 exactly once', async () => {
-    const summaryB = b.getByRole('dialog', { name: 'Session complete' });
+    const summaryB = b.getByRole('dialog', { name: 'You finished the session!' });
     await expect(summaryA).toBeVisible({ timeout: 30_000 });
     await expect(summaryB).toBeVisible({ timeout: 3000 });
     const [sa, sb] = [await stats(summaryA), await stats(summaryB)];
-    expect(sa.map(([label]) => label)).toEqual(['Focus minutes', 'Times you left', 'Circle progress']);
+    expect(sa.map(([label]) => label)).toEqual(['Focus minutes', 'Times away from the screen', 'Circle progress']);
     expect(sa[0][1]).toMatch(/^\d+$/);
     expect([sa[1][1], sb[1][1]]).toEqual(['0', '1']);
     expect([sa[2][1], sb[2][1]]).toEqual(['+1 → 1/10', '+1 → 1/10']);
-    await expect(summaryB.getByText('Coming back is what counts.')).toBeVisible();
-    await expect(summaryA.getByText('Coming back is what counts.')).toHaveCount(0);
+    await expect(summaryB.getByText('Life interrupts. You can always find your focus again.')).toBeVisible();
+    await expect(summaryA.getByText('Life interrupts. You can always find your focus again.')).toHaveCount(0);
     await expect.poll(async () => (await fsList(`circles/${code}/weeks`)).map((w) => [w.sessionsDone, (w.countedSessions || []).length]))
       .toEqual([[1, 1]]);
     await expect.poll(async () => (await fsGet(`circles/${code}`)).phase, { timeout: 10_000 }).toBe('idle');
@@ -114,15 +114,15 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
   await test.step('the evening check-in completes the day\'s wheel', async () => {
     await summaryA.getByRole('button', { name: 'Done' }).click();
     await expect(a).toHaveURL(/\/home$/);
-    await a.locator('.checkin-card').getByRole('button', { name: 'Answer 2 questions' }).click();
-    const sheet = a.getByRole('dialog', { name: 'How was your day?' });
-    const phoneFree = sheet.locator('.sheet-field', { hasText: 'Phone-free time today' });
+    await a.locator('.checkin-card').getByRole('button', { name: 'Two quick questions' }).click();
+    const sheet = a.getByRole('dialog', { name: 'Take a moment for today' });
+    const phoneFree = sheet.locator('.sheet-field', { hasText: 'How much time did you spend away from your phone today, outside of study?' });
     await phoneFree.getByRole('button', { name: 'More' }).click();
     await phoneFree.getByRole('button', { name: 'More' }).click();
     await expect(phoneFree.locator('.dr-stepper-value')).toHaveText('1 h');
-    await expect(sheet.locator('.sheet-field', { hasText: 'Hours of sleep' }).locator('.dr-stepper-value')).toHaveText('7 h');
+    await expect(sheet.locator('.sheet-field', { hasText: 'How many hours did you sleep last night?' }).locator('.dr-stepper-value')).toHaveText('7 h');
     await sheet.getByRole('button', { name: 'Save' }).click();
-    await expect(sheet.getByRole('status')).toHaveText('Your day is saved.');
+    await expect(sheet.getByRole('status')).toHaveText('Your check-in is saved. Thanks for taking a moment for yourself.');
     await expect(sheet.locator('.dr-dot-sleep')).toHaveCount(40);
     await expect(sheet.locator('.dr-dot-phone-free')).toHaveCount(40);
     await expect(sheet.locator('.dr-dot-breaks')).toHaveCount(40);
@@ -135,7 +135,7 @@ test('two phones, one evening: circle, live session, summary, check-in, My week'
     await expect(a).toHaveURL(/\/week$/);
     await expect(a.locator('.week-score-value')).toHaveText('3/28');
     await expect(a.locator('.week-best')).toHaveText('Best week 12/28');
-    await expect(a.locator('.week-streak-card .card-title').first()).toHaveText('A streak starts with one balanced day');
+    await expect(a.locator('.week-streak-card .card-title').first()).toHaveText('One balanced day is enough to start a streak');
     await expect(a.locator('.week-day.is-recorded .week-day-value')).toHaveText('3/4');
     const challenge = a.locator('.week-section .dr-progress');
     await expect(challenge.locator('.dr-progress-label')).toHaveText('L3 Réseaux');

@@ -2,7 +2,7 @@
   "name": "daira",
   "private": true,
   "version": "1.0.0",
-  "description": "Study with friends, phones down. Daira rewards balance, not hours.",
+  "description": "Make time to study with friends. Share a timer, take a break together, and give your phone a rest too.",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
