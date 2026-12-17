@@ -7,3 +7,6 @@ dist/
 test-results/
 playwright-report/
 tests/e2e/.artifacts/
+video/
+DESIGN_REPORT.md
+DESIGN_PLAN.md

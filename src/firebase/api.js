@@ -6,7 +6,7 @@
    2. network transactions (online): they need the server; 'no_circle', 'full' or 'net_err', within 8 s;
    3. background: never throw; a failure is dropped, and the next call (or another phone) repairs it. */
 import {
-  arrayRemove, collection, doc, documentId, getDoc, getDocFromServer, getDocs, increment, query, runTransaction, serverTimestamp,
+  arrayRemove, arrayUnion, collection, doc, documentId, getDoc, getDocFromServer, getDocs, increment, query, runTransaction, serverTimestamp,
   setDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { fb } from './init.js';
@@ -155,18 +155,28 @@ export function createCircle(uid, { name, weeklyGoal, memberName }) {
 }
 
 /* Kind 2. Adds the user to circles/{code}.members and writes their member document, in one transaction, so two
-   people joining at once cannot push a circle past 8. Joining a circle you are already in just opens it. */
+   people joining at once cannot push a circle past 8. Joining a circle you are already in just opens it.
+   Two people joining at the same moment both read the same list. The uid is added with arrayUnion, so the
+   server adds it to the list as it is when the write lands (a whole list read earlier would drop the other
+   joiner, and the rules refuse that). If the rules still refuse (the circle changed in between, say it just
+   filled up), the join reads it again once, and says 'full' or joins. */
 export async function joinCircle(uid, code, memberName) {
   if (!isCode(code)) throw new ApiError('no_circle');
   const { db } = fb();
-  const attempt = runTransaction(db, async (tx) => {
-    const snap = await tx.get(circleRef(code));
+  const circle = circleRef(code);
+  const member = memberRef(code, uid);
+  const once = () => runTransaction(db, async (tx) => {
+    const snap = await tx.get(circle);
     if (!snap.exists()) throw new ApiError('no_circle');
     const members = snap.data().members || [];
     if (members.includes(uid)) return;
     if (members.length >= MAX_MEMBERS) throw new ApiError('full');
-    tx.update(circleRef(code), { members: [...members, uid] });
-    tx.set(memberRef(code, uid), freshMember(memberName));
+    tx.update(circle, { members: arrayUnion(uid) });
+    tx.set(member, freshMember(memberName));
+  });
+  const attempt = once().catch((e) => {
+    if (e && e.code === 'permission-denied') return once();
+    throw e;
   });
   await online(attempt);
 }

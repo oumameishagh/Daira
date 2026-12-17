@@ -169,6 +169,32 @@ describe('circles: create, join, rename', () => {
     expect((await read(`circles/${code}`)).members).toHaveLength(8);
   });
 
+  /* Two phones tapping Join together: both transactions read the same members list. Each starts as its own
+     user before either is done (joinCircle takes its database when it is called). */
+  async function joinTogether(code, uids) {
+    await drain();
+    const runs = uids.map((uid) => {
+      state.db = dbOf(uid);
+      return joinCircle(uid, code, `Name ${uid}`);
+    });
+    const results = await Promise.allSettled(runs);
+    return results.map((r) => (r.status === 'fulfilled' ? 'joined' : r.reason?.key || r.reason?.message));
+  }
+
+  it('lets two people join at the same moment: both get in', async () => {
+    const code = await circleWith('alice');
+    expect(await joinTogether(code, ['bob', 'carol'])).toEqual(['joined', 'joined']);
+    expect((await read(`circles/${code}`)).members.toSorted()).toEqual(['alice', 'bob', 'carol']);
+    expect((await read(`circles/${code}/members/bob`))?.name).toBe('Name bob');
+    expect((await read(`circles/${code}/members/carol`))?.name).toBe('Name carol');
+  });
+
+  it("two people racing for the eighth place: one gets in, the other is told the circle is 'full'", async () => {
+    const code = await circleWith('m1', ['m2', 'm3', 'm4', 'm5', 'm6', 'm7']);
+    expect((await joinTogether(code, ['n1', 'n2'])).toSorted()).toEqual(['full', 'joined']);
+    expect((await read(`circles/${code}`)).members).toHaveLength(8);
+  });
+
   it('saveName renames the profile and the member document in every circle', async () => {
     const k1 = await circleWith('alice', ['bob']);
     const k2 = await circleWith('carol', ['alice']);
